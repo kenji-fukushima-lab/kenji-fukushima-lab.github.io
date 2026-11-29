@@ -48,6 +48,8 @@
     ".github/scripts/fetch_repo_stats.py",
     ".github/scripts/prepare-jekyll-build-env.sh",
     ".github/scripts/purge-page-css.cjs",
+    ".github/scripts/run-lighthouse.sh",
+    ".github/scripts/validate-lighthouse-results.cjs",
     ".github/workflows/deploy.yml",
     "requirements-lock.txt",
     ".github/scripts/validate_site_artifact.py",
