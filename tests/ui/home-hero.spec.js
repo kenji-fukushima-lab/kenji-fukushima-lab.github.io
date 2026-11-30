@@ -49,6 +49,7 @@ test.describe("home hero gallery", () => {
 
 test("home hero pauses offscreen and resumes when visible", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 667 });
+  await page.clock.install();
   await page.goto("/ja/", { waitUntil: "domcontentloaded" });
   const hero = page.locator("[data-home-hero]");
   await expectSquareTiles(page, 6);
@@ -56,11 +57,12 @@ test("home hero pauses offscreen and resumes when visible", async ({ page }) => 
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect(hero).not.toBeInViewport();
   const before = await imageSources(page);
-  await page.waitForTimeout(9500);
+  await page.clock.runFor(9500);
   expect(await imageSources(page)).toEqual(before);
 
   await hero.scrollIntoViewIfNeeded();
   await expect(hero).toBeInViewport();
+  await page.clock.runFor(Number(await hero.getAttribute("data-swap-interval")));
   await page.waitForFunction(
     (previousSources) => {
       const images = [...document.querySelectorAll("[data-home-hero] img")];

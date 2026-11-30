@@ -58,14 +58,16 @@ jobs:
         run: |
           python3 .github/scripts/prepare_ci_history.py --event "${EVENT_NAME}" --head "${HEAD_SHA}" --base "${BASE_SHA}" --before "${BEFORE_SHA}"
           changed_paths="${RUNNER_TEMP}/site-ci-changed-paths.txt"
+          flags=()
           if [ "${EVENT_NAME}" = "pull_request" ]; then
-            git diff --no-renames --name-only --diff-filter=ACMRD "${BASE_SHA}...${HEAD_SHA}" > "${changed_paths}"
+            git diff --no-renames --name-status --diff-filter=ACMDT "${BASE_SHA}...${HEAD_SHA}" > "${changed_paths}"
+            flags+=(--name-status)
           elif [ "${EVENT_NAME}" = "push" ] && [ -n "${BEFORE_SHA}" ] && [ "${BEFORE_SHA}" != "0000000000000000000000000000000000000000" ]; then
-            git diff --no-renames --name-only --diff-filter=ACMRD "${BEFORE_SHA}..${HEAD_SHA}" > "${changed_paths}"
+            git diff --no-renames --name-status --diff-filter=ACMDT "${BEFORE_SHA}..${HEAD_SHA}" > "${changed_paths}"
+            flags+=(--name-status)
           else
             git ls-files > "${changed_paths}"
           fi
-          flags=()
           if [ "${FULL_CHECKS}" = "true" ]; then flags+=(--full); fi
           python3 .github/scripts/classify_ci_changes.py --event "${EVENT_NAME}" "${flags[@]}" < "${changed_paths}" >> "${GITHUB_OUTPUT}"
           sed -n '1,200p' "${changed_paths}"
@@ -297,15 +299,16 @@ jobs:
           name: production-site-${{ github.sha }}
           path: _site
       - name: Run Lighthouse assertions
+        id: lighthouse
         env:
           LHCI_URL_PATHS: ${{ needs.preflight.outputs.lighthouse_urls }}
           LHCI_NUMBER_OF_RUNS: ${{ (github.event_name == 'workflow_dispatch' || github.event.schedule == '30 23 * * 0') && '3' || '1' }}
         run: npm run test:lighthouse
-      - name: Upload Lighthouse failure reports
-        if: failure()
+      - name: Upload Lighthouse diagnostics
+        if: failure() || steps.lighthouse.outputs.retried == 'true'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: lighthouse-failure-${{ github.sha }}
+          name: lighthouse-${{ steps.lighthouse.outcome == 'success' && 'retry' || 'failure' }}-${{ github.sha }}-${{ github.run_attempt }}
           path: lighthouse-results-ci
           if-no-files-found: ignore
           retention-days: 7

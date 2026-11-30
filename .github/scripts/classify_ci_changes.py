@@ -17,6 +17,7 @@ SITE_PREFIXES = tuple(MANIFEST["site_prefixes"])
 SITE_FILES = set(MANIFEST["site_files"])
 LANGUAGES = MANIFEST["languages"]
 sys.path.insert(0, str(ROOT / ".github/scripts"))
+from create_profile_update_from_issue import InputError, PROFILE_PHOTO_FINAL_EXTENSIONS, read_profile_data
 from select_local_checks import ALL as ALL_LOCAL_CHECKS, select as select_local_checks
 
 
@@ -51,8 +52,35 @@ def _localized(lang: str, path: str) -> str:
     return path if prefix and (path == prefix or path.startswith(prefix + "/")) else prefix + path
 
 
-def _lighthouse_urls(paths: list[str], root: Path) -> tuple[str, ...]:
+def _is_registration_with_photo(site_paths: list[str], added_paths: set[str], root: Path) -> bool:
+    if len(site_paths) != 2 or not added_paths.issuperset(site_paths):
+        return False
+    profile, photo = site_paths
+    member = re.fullmatch(r"_profiles/current_members/([a-z0-9][a-z0-9-]{0,37})\.md", profile)
+    if not member or not photo.startswith("assets/img/people/member-registration-"):
+        return False
+    sources = (root / profile, root / photo)
+    if any(source.is_symlink() or not source.is_file() or not source.resolve().is_relative_to(root.resolve()) for source in sources):
+        return False
+    try:
+        data = read_profile_data(sources[0])
+    except (InputError, OSError, UnicodeError):
+        return False
+    issue = data.get("registration_issue", "")
+    if not re.fullmatch(r"[1-9][0-9]*", issue):
+        return False
+    image = f"people/member-registration-{issue}-{member[1]}{Path(photo).suffix}"
+    return (
+        Path(photo).suffix in PROFILE_PHOTO_FINAL_EXTENSIONS
+        and photo == f"assets/img/{image}"
+        and data.get("image") == image
+    )
+
+
+def _lighthouse_urls(paths: list[str], added_paths: set[str], root: Path) -> tuple[str, ...]:
     site_paths = [path for path in paths if _is_site_path(path)]
+    if _is_registration_with_photo(site_paths, added_paths, root):
+        return tuple(_localized(lang, page) for lang in LANGUAGES for page in ("/", "/people/", "/research/networks/"))
     if any(path in SITE_FILES or path.startswith(tuple(MANIFEST["global_prefixes"])) for path in site_paths):
         return ALL_LIGHTHOUSE_URLS
 
@@ -93,14 +121,16 @@ def _lighthouse_urls(paths: list[str], root: Path) -> tuple[str, ...]:
     return tuple(url for url in ALL_LIGHTHOUSE_URLS if url in urls) + tuple(sorted(urls - set(ALL_LIGHTHOUSE_URLS)))
 
 
-def classify(paths: list[str], event: str, *, full: bool = False, root: Path = ROOT) -> dict[str, str]:
+def classify(
+    paths: list[str], event: str, *, full: bool = False, root: Path = ROOT, added_paths: set[str] | None = None
+) -> dict[str, str]:
     normalized = sorted({path.strip().removeprefix("./") for path in paths if path.strip()})
     scheduled = event == "schedule"
     full = full or event == "workflow_dispatch"
     site_changed = scheduled or full or any(_is_site_path(path) for path in normalized)
     # Scheduled workflows enumerate the repository, rather than changed files.
     ui_changed = not scheduled and any(path == "playwright.config.js" or path.startswith("tests/ui/") for path in normalized)
-    urls = ALL_LIGHTHOUSE_URLS if full else (() if scheduled else _lighthouse_urls(normalized, root))
+    urls = ALL_LIGHTHOUSE_URLS if full else (() if scheduled else _lighthouse_urls(normalized, added_paths or set(), root))
     selected = ALL_LOCAL_CHECKS if scheduled or full else select_local_checks(normalized)
     result = {
         "checks_required": str(scheduled or full or any(path not in {"AGENTS.md", "VERSION"} for path in normalized)).lower(),
@@ -118,8 +148,15 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--event", required=True)
     parser.add_argument("--full", action="store_true", help="Run the full browser/Lighthouse set, including on a scheduled build")
+    parser.add_argument("--name-status", action="store_true", help="Read git diff --no-renames --name-status output")
     args = parser.parse_args()
-    for key, value in classify(sys.stdin.readlines(), args.event, full=args.full).items():
+    paths = sys.stdin.read().splitlines()
+    added_paths = set()
+    if args.name_status:
+        entries = [line.split("\t", 1) for line in paths if line]
+        paths = [path for _, path in entries]
+        added_paths = {path for status, path in entries if status == "A"}
+    for key, value in classify(paths, args.event, full=args.full, added_paths=added_paths).items():
         print(f"{key}={value}")
 
 
