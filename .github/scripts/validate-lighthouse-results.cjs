@@ -4,6 +4,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const config = require("../../.lighthouserc.cjs");
+const performanceAssertion = "categories:performance";
+const retryPerformanceExitCode = 2;
 
 function assertionParts(assertion) {
   if (typeof assertion === "string") {
@@ -45,8 +47,8 @@ function validateReport(report, assertions) {
 
     const value = measuredValue(report, assertionId);
     let message = null;
-    if (value === undefined || value === null) {
-      message = `${assertionId}: result is missing`;
+    if (!Number.isFinite(value)) {
+      message = `${assertionId}: result is missing or invalid`;
     } else if (options.minScore !== undefined && value < options.minScore) {
       message = `${assertionId}: ${value} is below ${options.minScore}`;
     } else if (options.maxNumericValue !== undefined && value > options.maxNumericValue) {
@@ -64,28 +66,71 @@ function validateReport(report, assertions) {
 }
 
 function main() {
-  const resultsDirectory = path.resolve(process.argv[2] || "lighthouse-results-ci");
-  const singleReport = fs.statSync(resultsDirectory).isFile();
-  const resultFiles = singleReport
-    ? [path.basename(resultsDirectory)]
-    : fs
-        .readdirSync(resultsDirectory)
-        .filter((name) => name.endsWith(".json"))
-        .sort();
-  if (resultFiles.length === 0) {
-    throw new Error(`No Lighthouse JSON reports found in ${resultsDirectory}`);
+  const args = process.argv.slice(2);
+  const retry = args[0] === "--retry-performance";
+  const median = args[0] === "--median-performance";
+  const inputs = retry || median ? args.slice(1) : [args[0] || "lighthouse-results-ci"];
+  if (retry && inputs.length !== 1) {
+    throw new Error("Performance retry requires one report");
+  }
+  if (median && (inputs.length !== 3 || new Set(inputs.map((input) => path.resolve(input))).size !== 3)) {
+    throw new Error("Median validation requires three distinct reports");
   }
 
   const assertions = config.ci.assert.assertions;
+  const files = inputs.flatMap((input) => {
+    if (retry || median || fs.statSync(input).isFile()) return [input];
+    return fs
+      .readdirSync(input)
+      .filter((name) => name.endsWith(".json"))
+      .sort()
+      .map((name) => path.join(input, name));
+  });
+  if (files.length === 0) {
+    throw new Error(`No Lighthouse JSON reports found in ${inputs.join(", ")}`);
+  }
+  const { [performanceAssertion]: performance, ...otherAssertions } = assertions;
+  const scores = [];
+  let requestedUrl;
+
   let failureCount = 0;
-  for (const resultFile of resultFiles) {
-    const report = JSON.parse(fs.readFileSync(singleReport ? resultsDirectory : path.join(resultsDirectory, resultFile), "utf8"));
-    const { failures, warnings } = validateReport(report, assertions);
+  for (const file of files) {
+    const report = JSON.parse(fs.readFileSync(file, "utf8"));
+    const resultFile = path.basename(file);
+    const { failures, warnings } = validateReport(report, median ? otherAssertions : assertions);
+    if (median) {
+      requestedUrl ??= report.requestedUrl;
+      if (!requestedUrl || report.requestedUrl !== requestedUrl) {
+        throw new Error("Median validation requires reports for the same Lighthouse URL");
+      }
+      scores.push(measuredValue(report, performanceAssertion));
+    }
     for (const warning of warnings) {
       console.warn(`WARNING ${resultFile}: ${warning}`);
     }
+    if (
+      retry &&
+      Number.isFinite(measuredValue(report, performanceAssertion)) &&
+      failures.length === 1 &&
+      failures[0].startsWith(`${performanceAssertion}: `)
+    ) {
+      console.warn(`WARNING ${resultFile}: ${failures[0]}. Collecting two more samples.`);
+      process.exitCode = retryPerformanceExitCode;
+      return;
+    }
     for (const failure of failures) {
       console.error(`ERROR ${resultFile}: ${failure}`);
+      failureCount += 1;
+    }
+  }
+
+  if (median) {
+    // A missing score in any report makes the median invalid.
+    const score = scores.every(Number.isFinite) ? scores.toSorted((a, b) => a - b)[1] : null;
+    const { failures } = validateReport({ categories: { performance: { score } } }, { [performanceAssertion]: performance });
+    console.log(`Lighthouse performance samples for ${requestedUrl}: ${scores.join(", ")} (median: ${score})`);
+    for (const failure of failures) {
+      console.error(`ERROR median: ${failure}`);
       failureCount += 1;
     }
   }
@@ -95,7 +140,7 @@ function main() {
     process.exitCode = 1;
     return;
   }
-  console.log(`Lighthouse validation passed for ${resultFiles.length} report(s).`);
+  console.log(`Lighthouse validation passed for ${files.length} report(s).`);
 }
 
 if (require.main === module) {

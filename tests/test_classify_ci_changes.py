@@ -1,5 +1,6 @@
 import importlib.util
 import pathlib
+import sys
 import unittest
 import tempfile
 import subprocess
@@ -55,6 +56,43 @@ class ClassifyCiChangesTest(unittest.TestCase):
 
         self.assertEqual(",".join(MODULE.ALL_LIGHTHOUSE_URLS), result["lighthouse_urls"])
 
+    def test_new_registration_and_its_new_photo_select_affected_bilingual_pages(self):
+        profile = "_profiles/current_members/new-member.md"
+        photo = "assets/img/people/member-registration-49-new-member.jpg"
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            for path in (profile, photo):
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / photo).touch()
+            (root / profile).write_text(
+                '---\nregistration_issue: 49\nimage: "people/member-registration-49-new-member.jpg" # profile photo\n---\n'
+            )
+
+            for event in ("pull_request", "push"):
+                result = MODULE.classify([photo, profile], event, root=root, added_paths={profile, photo})
+                self.assertEqual(
+                    {"/", "/people/", "/research/networks/", "/ja/", "/ja/people/", "/ja/research/networks/"},
+                    set(result["lighthouse_urls"].split(",")),
+                )
+                for job in ("build", "browser", "lighthouse"):
+                    self.assertEqual("true", result[f"{job}_required"])
+
+            for paths, added in (
+                ([profile, photo], set()),
+                ([profile, photo], {photo}),
+                ([profile, photo], {profile}),
+                ([photo], {photo}),
+                ([profile, photo, "assets/js/theme.js"], {profile, photo}),
+                ([profile, photo, "_pages/ja/resources.md"], {profile, photo}),
+            ):
+                with self.subTest(paths=paths, added=added):
+                    result = MODULE.classify(paths, "pull_request", root=root, added_paths=added)
+                    self.assertEqual(",".join(MODULE.ALL_LIGHTHOUSE_URLS), result["lighthouse_urls"])
+
+            (root / profile).write_text("---\nregistration_issue: 49\nimage: people/default.jpg\n---\n")
+            result = MODULE.classify([profile, photo], "pull_request", root=root, added_paths={profile, photo})
+            self.assertEqual(",".join(MODULE.ALL_LIGHTHOUSE_URLS), result["lighthouse_urls"])
+
     def test_localized_push_measures_the_changed_page(self):
         result = MODULE.classify(["_pages/ja/resources.md"], "push")
 
@@ -107,9 +145,14 @@ class ClassifyCiChangesTest(unittest.TestCase):
                     git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "initial")
                     (root / destination).parent.mkdir(parents=True, exist_ok=True)
                     git("mv", source, destination)
-                    paths = git("diff", *flags.split(), "--cached").splitlines()
-                    self.assertEqual({source, destination}, set(paths))
-                    result = MODULE.classify(paths, "push", root=root)
+                    entries = git("diff", *flags.split(), "--cached").splitlines()
+                    self.assertEqual({f"D\t{source}", f"A\t{destination}"}, set(entries))
+                    output = subprocess.check_output(
+                        [sys.executable, str(SCRIPT), "--event", "push", "--name-status"],
+                        text=True,
+                        input="\n".join(entries),
+                    )
+                    result = dict(line.split("=", 1) for line in output.splitlines())
                     self.assertEqual("true", result["site_changed"])
                     self.assertEqual("true", result["build_required"])
 

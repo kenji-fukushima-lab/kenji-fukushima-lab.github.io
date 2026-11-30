@@ -25,10 +25,15 @@ and the independent `Link health` workflow consume that artifact.
    Regular push and pull-request runs pair representative routes with mobile or
    dark mode; the weekly and manual runs check both modes on the extended route
    set. Target size and visible/accessibility-name agreement are explicitly tested.
-4. **Lighthouse** measures affected content routes once on pushes and pull
-   requests, and three times on weekly and manual runs. Global changes
+4. **Lighthouse** starts with one sample per affected route on pushes and pull
+   requests. When only the performance category score fails, it collects two more
+   samples for that route and applies the same threshold to the median.
+   Weekly and manual runs check each of their three samples individually. Global changes
    use the full baseline in the shared manifest; unknown/deleted page mappings
-   also fall back to that set. A selected Japanese page is measured in Japanese.
+   also fall back to that set. A newly added member registration and its newly
+   added, matching registration photo select both languages' home, People and
+   research network pages if those are the only site changes. A selected Japanese
+   page is measured in Japanese.
    Known contrast, link styling, target-size, and accessible-name audits are
    required independently of the category score.
 5. **Deploy** publishes only after all applicable checks pass, never for pull
@@ -148,7 +153,9 @@ printf '%s\n' _layouts/bib.liquid | python3 .github/scripts/classify_ci_changes.
 
 Include both sides of renames/deletions and new files. The output gives
 `build_required`, `browser_required`, `lighthouse_required` and `lighthouse_urls`;
-use those URLs for `LHCI_URL_PATHS`. Local and CI selection are intentionally
+use those URLs for `LHCI_URL_PATHS`. To exercise the new-registration rule, pass
+`git diff --no-renames --name-status` output with `--name-status` so the selector
+can distinguish added files from edits. Local and CI selection are intentionally
 separate: an unknown local path runs all local checks but need not build a site.
 There is no configured standalone type checker or general-purpose lint suite;
 Prettier checks formatting, not program behavior.
@@ -235,17 +242,19 @@ server; `PLAYWRIGHT_BASE_URL` does not change that port. `LHCI_URL_PATHS` is a
 comma-separated list of site paths starting with `/`, defaulting to the
 `lighthouse_paths` list in `.github/ci-paths.json`.
 
-The local Lighthouse command defaults to three samples per path; CI uses one
-sample on pushes and pull requests, and three on weekly and manual runs. Each
-JSON report is checked individually against `.lighthouserc.cjs`; passing is not
-based on an average or median across runs. Category scores are fractions from 0 to 1, LCP is in
-milliseconds, and resource budgets use transferred bytes and request counts.
+The local Lighthouse command defaults to three individually validated samples
+per path, as do weekly and manual CI runs. With `LHCI_NUMBER_OF_RUNS=1`, an
+initial sample whose only error is a low performance category score triggers
+two more samples for that route. The median performance score must meet the
+same threshold in `.lighthouserc.cjs`. All other assertions are checked on
+each sample, including LCP and resource budgets. Category scores are fractions
+from 0 to 1, LCP is in milliseconds, and resource budgets use transferred bytes and request counts.
 `error` assertions fail the command; `warn` assertions only print warnings.
 Reports are `lighthouse-results-ci/<path-slug>-<run>.json` (`home` for `/`),
 with server output in `http-server.log` in that directory. Each invocation
 deletes previous `lighthouse-results-ci/` and `.lighthouseci/` results.
-The runner checks each sample immediately and stops on its first failed assertion;
-successful runs still collect every configured sample.
+CI uploads the original and additional samples for any run that retried,
+including successful retries. Reports from a failed run are also uploaded.
 
 To reproduce the faster push/PR coverage locally, run:
 
@@ -382,7 +391,7 @@ Remove this override and upgrade PurgeCSS when its supported dependency graph
 passes the dependency audit and the same site checks.
 
 Start with `npm run checks:push`. Download `formatting-diff`,
-`browser-failure-*`, `lighthouse-failure-*` (JSON), or `link-health-*` as
+`browser-failure-*`, `lighthouse-failure-*` or `lighthouse-retry-*` (JSON), or `link-health-*` as
 appropriate. A link timeout is not evidence of a broken site build. Recheck the
 remote service and distinguish transient failures from a confirmed missing URL.
 
