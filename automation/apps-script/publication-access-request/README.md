@@ -22,16 +22,15 @@ verification-mail failure records `verification_error` and releases the
 reservation. Existing records are not rewritten. Outgoing messages do not set
 `Reply-To`.
 
-The request handler obtains daily counts and pending mail reservations from one
-sheet snapshot under the script lock. Accepted requests transfer ten cells per
-stored row instead of fourteen across two reads. Rate limits, mail quotas,
-literal input storage and verification status transitions are preserved.
+The request handler scans the request-date and token-expiry columns, then reads
+details between the first and last rows that can affect the current limits.
+The script lock covers all reads. This works with older and reordered records
+and retains the existing rate limits, mail quotas, and sheet layout.
 
-**Deployment verification status (2026-10-15): verified.** The existing project
-was identified in the deploying account and its configured deployment updated
-from version 5 to version 6. The read-only live status matches the reviewed source.
-GitHub CI checks the local source digest, not the deployed web app; GitHub push
-does not update Apps Script.
+**Last verified deployment (2026-10-15).** The existing project was updated
+from version 5 to version 6. The read-only status matched the source digest
+below. The repository includes a newer request-history read path. Deploy that
+source separately to activate it.
 
 - Reviewed backend Git SHA: `0d1c0e7ab87967e2192368497acf3f10d18b39ed`
 - Apps Script project: `1MPNDZ_b_ooWvRGRpNxYrtdlTSb-_1GrZERJwyhKz1p-OuzVLc6zyEs4B`

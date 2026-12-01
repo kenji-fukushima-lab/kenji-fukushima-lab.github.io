@@ -2,7 +2,7 @@
 align: left # Do not change this
 name: Chihiro Iwamoto # Replace it with your name
 name_native: 岩本 知優（いわもと ちひろ）
-position_key: phd # Choose this from "position" in _i18n/en.yml
+position_key: phd # Choose a key from "positions" in _data/en-us/strings.yml and _data/ja/strings.yml
 image: people/chihiro_iwamoto.png # Your profile picture in /assets/images/people/
 content: # Leave it blank
 image_circular: false # Do not change this

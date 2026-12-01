@@ -2,7 +2,7 @@
 align: left # Do not change this
 name: Norihide Nishiyama # Replace it with your name
 name_native: 西山 典秀（にしやま のりひで）
-position_key: postdoc # Choose this from "position" in _i18n/en.yml
+position_key: postdoc # Choose a key from "positions" in _data/en-us/strings.yml and _data/ja/strings.yml
 image: people/norihide_nishiyama.jpg # Your profile picture in /assets/images/people/
 content: # Leave it blank
 image_circular: false # Do not change this

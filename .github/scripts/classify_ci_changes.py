@@ -15,6 +15,7 @@ MANIFEST = json.loads((ROOT / ".github/ci-paths.json").read_text())
 ALL_LIGHTHOUSE_URLS = tuple(MANIFEST["lighthouse_paths"])
 SITE_PREFIXES = tuple(MANIFEST["site_prefixes"])
 SITE_FILES = set(MANIFEST["site_files"])
+BUILD_VALIDATION_FILES = set(MANIFEST["build_validation_files"])
 LANGUAGES = MANIFEST["languages"]
 sys.path.insert(0, str(ROOT / ".github/scripts"))
 from create_profile_update_from_issue import InputError, PROFILE_PHOTO_FINAL_EXTENSIONS, read_profile_data
@@ -133,9 +134,9 @@ def classify(
     urls = ALL_LIGHTHOUSE_URLS if full else (() if scheduled else _lighthouse_urls(normalized, added_paths or set(), root))
     selected = ALL_LOCAL_CHECKS if scheduled or full else select_local_checks(normalized)
     result = {
-        "checks_required": str(scheduled or full or any(path not in {"AGENTS.md", "VERSION"} for path in normalized)).lower(),
+        "checks_required": str(scheduled or full or any(path != "AGENTS.md" for path in normalized)).lower(),
         "site_changed": str(site_changed).lower(),
-        "build_required": str(site_changed or ui_changed).lower(),
+        "build_required": str(site_changed or ui_changed or not BUILD_VALIDATION_FILES.isdisjoint(normalized)).lower(),
         "browser_required": str(full or ui_changed or bool(urls)).lower(),
         "lighthouse_required": str(bool(urls)).lower(),
         "lighthouse_urls": ",".join(urls),

@@ -1,5 +1,7 @@
 # based on https://distresssignal.org/busting-css-cache-with-jekyll-md5-hash
 # https://gist.github.com/BryanSchuetz/2ee8c115096d7dd98f294362f6a667db
+require 'json'
+
 module Jekyll
   module CacheBust
     class CacheDigester
@@ -57,6 +59,11 @@ module Jekyll
 
     def bust_css_cache(file_name)
       cache_digest(file_name, '_sass')
+    end
+
+    def bust_data_cache(file_name, data)
+      content = data.reject { |key, _value| key == 'generated_at' }
+      "#{file_name}?v=#{Digest::MD5.hexdigest(JSON.generate(content))}"
     end
 
     private

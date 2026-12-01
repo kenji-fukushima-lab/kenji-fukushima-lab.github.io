@@ -23,58 +23,6 @@ citation:
   bibtex: "or as a BibTeX entry:"
   introduction: "If you found this useful, please cite this as:"
 contact_note: 'Fukushima Lab. Since 2024: <a href="https://www.nig.ac.jp/en/" target="_blank" rel="external nofollow noopener">National Institute of Genetics, Japan</a>. 2018-2024: <a href="https://www.uni-wuerzburg.de/en/" target="_blank" rel="external nofollow noopener">University of Würzburg, Germany</a>.'
-cv:
-  address: Address
-  area: Area
-  awarder: Awarder
-  awards: Awards
-  basics: General Information
-  certificates: Certificates
-  city: City
-  countryCode: Country Code
-  courses: Courses
-  date: Date
-  education: Education
-  email: Email
-  endDate: End date
-  fluency: Fluency
-  highlights: Highlights
-  image: Image
-  institution: Institution
-  interests: Interests
-  issuer: Issuer
-  keywords: Keywords
-  label: Label
-  language: Language
-  languages: Languages
-  level: Level
-  location: Location
-  name: Name
-  network: Network
-  organization: Organization
-  phone: Phone
-  position: Position
-  postalCode: Postal Code
-  present: Present
-  profiles: Profiles
-  projects: Projects
-  publications: "Publications from the Fukushima Lab. †: co-first authors. *: (co-)corresponding authors."
-  publisher: Publisher
-  reference: Reference
-  references: References
-  region: Region
-  releaseDate: Release date
-  score: Score
-  skills: Skills
-  startDate: Start date
-  studyType: Study type
-  summary: Summary
-  table_of_contents: Table of Contents
-  title: Title
-  url: URL
-  username: Username
-  volunteer: Volunteer
-  work: Work
 footer:
   copyright: Copyright
   last_updated: "Last updated:"
@@ -82,7 +30,6 @@ footer_text: > # the ">" symbol means to ignore newlines until "titles:"
   Powered by <a href="https://jekyllrb.com/" target="_blank" rel="noopener noreferrer">Jekyll</a> with <a href="https://github.com/george-gca/multi-language-al-folio">multi-language-al-folio</a> theme.
   Hosted by <a href="https://pages.github.com/" target="_blank" rel="noopener noreferrer">GitHub Pages</a>.
 # Photos from <a href="https://unsplash.com" target="_blank" rel="noopener noreferrer">Unsplash</a>.
-latest_posts: Latest posts
 months:
   long:
     january: January
@@ -162,7 +109,6 @@ search:
     description: Change the site theme to the system default
     title: Use the system default theme
   theme: Theme
-selected_publications: Selected publications
 site_description: Website for the Fukushima lab
 # [add] added at 2025-5-14
 positions:

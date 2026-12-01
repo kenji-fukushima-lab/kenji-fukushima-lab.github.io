@@ -11,14 +11,16 @@ and the independent `Link health` workflow consume that artifact.
    an Apps Script `.gs` change. Documentation, backend, and unit-test-only changes
    run fast checks without Jekyll. Changes to `tests/ui/` or `playwright.config.js`
    also build and run browser tests. Feeds and ownership files are built and
-   published without scoring XML.
+   published without scoring XML. A `VERSION`-only change publishes current
+   build metadata. Changes limited to feed, sitemap, or responsive-image
+   validators exercise the production output without deploying.
 2. **Fast checks and production build** uses the same conservative selector as
    local checks: documentation selects Prettier, isolated unit tests select their
    runtime, and runtime/build/unknown changes select every local check. Ruby,
    Python, and ImageMagick setup follows the selected checks and build needs.
-   Deployable runs refresh GitHub statistics, restore build caches, build Jekyll,
-   validate feeds, sitemap targets and image dimensions, optimize CSS, and
-   validate local links.
+   Deployable runs refresh GitHub statistics. The build restores caches and uses
+   `npm run build` to run Jekyll, optimize CSS, and validate the public file set.
+   CI also validates feeds, sitemap targets, image dimensions, and local links.
 3. **UI and accessibility** tests the artifact with Playwright and axe. Every
    listed English/Japanese route is checked on the default desktop viewport.
    The CI job installs the Chromium headless shell and its system dependencies.
@@ -202,18 +204,13 @@ npm run test:lighthouse
 Or build with the common container and run browser tests using the host Node:
 
 ```bash
-npm run repo-stats:prepare
 docker compose run --rm --no-deps jekyll npm run build
 npx playwright install chromium
 npm run test:ui
 ```
 
-Run `repo-stats:prepare` on the host so Compose can reuse authenticated
-repository statistics from `.jekyll-cache/local-repo-stats.json`. The native
-`npm run build` prepares this cache automatically. It reuses data for 24 hours,
-also accepting a fresh checked-in snapshot. A refresh uses
-`GITHUB_TOKEN`, `GH_TOKEN`, or the active `gh auth login` account. Concurrent
-local builds share one refresh. Build failure leaves tracked data intact.
+Local and pull-request builds use the checked-in GitHub statistics snapshot.
+Deployable GitHub Actions runs refresh it for their site artifact.
 
 Both browser commands need host Python for their HTTP servers. Playwright
 serves existing `_site` output on port 8081; it does not rebuild the site.
@@ -455,15 +452,13 @@ Additional caches preserve the underlying producers and formats:
 - YouTube archive data is fetched once per bilingual build and refreshed on
   each watch rebuild.
 
-Browser GitHub statistics use three workers, eight-second timeouts, a one-minute
-failure cooldown, and a shared rate-limit cooldown of at least five minutes
-(respecting response retry/reset headers). Existing successful metadata remains
-visible. Crossref uses four workers and eight-second timeouts; successful counts,
-including zero, persist for 24 hours, while failures defer retries for one minute.
+Resources renders GitHub statistics at build time. Graph data URLs use content
+hashes that ignore the generation timestamp.
+Crossref uses four workers and eight-second timeouts. Successful counts,
+including zero, persist for 24 hours. Failures defer retries for one minute.
 Unavailable local storage still permits in-memory caching and normal operation.
-The Apps Script request handler reads one sheet snapshot for daily limits and
-pending mail reservations, under the existing script lock; stored rows and the
-public endpoint remain compatible.
+The Apps Script request handler reads date and expiry columns first, then
+fetches the range of eligible records under the existing script lock.
 
 Reproduce the additional component benchmarks against the same production data:
 

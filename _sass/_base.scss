@@ -985,18 +985,6 @@ footer.sticky-bottom {
   text-overflow: ellipsis;
   white-space: nowrap;
   flex: 1 1 12rem;
-
-  &:not(.is-empty)::before {
-    content: " - ";
-  }
-
-  &.is-loading {
-    opacity: 0.75;
-  }
-
-  &.is-empty {
-    display: none;
-  }
 }
 
 .repo-compact-badges {
@@ -1049,10 +1037,6 @@ footer.sticky-bottom {
   min-width: 1ch;
   font-variant-numeric: tabular-nums;
   text-align: right;
-}
-
-.repo-compact-stat.is-loading .repo-compact-stat-value {
-  opacity: 0.65;
 }
 
 .ncbi-genome-embed {
@@ -1765,34 +1749,6 @@ nav[data-toggle="toc"] {
 
 #toc-sidebar {
   z-index: 1;
-}
-
-.echarts {
-  height: 400px;
-  width: 100%;
-}
-
-.map {
-  height: 400px;
-  width: 100%;
-}
-
-swiper-container {
-  --swiper-navigation-color: var(--global-theme-color);
-  --swiper-pagination-color: var(--global-theme-color);
-  --swiper-pagination-bullet-inactive-color: var(--global-text-color);
-}
-
-.ps-root {
-  .ps-algorithm {
-    margin: 0.8em 0;
-    border-top: 3px solid var(--global-text-color);
-    border-bottom: 2px solid var(--global-text-color);
-  }
-
-  .ps-algorithm.with-caption > .ps-line:first-child {
-    border-bottom: 2px solid var(--global-text-color);
-  }
 }
 
 // newsletter

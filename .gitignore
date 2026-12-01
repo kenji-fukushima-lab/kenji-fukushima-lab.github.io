@@ -5,13 +5,11 @@ _site
 .jekyll-metadata
 .DS_store
 .tweet-cache
-Gemfile.lock
 assets/libs/
 node_modules/
 vendor
 .idea
 .DS_Store
-_site/
 __pycache__/
 lighthouse_results/
 lighthouse-results-ci/

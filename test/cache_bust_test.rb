@@ -70,4 +70,14 @@ class CacheBustTest < Minitest::Test
       end
     end
   end
+
+  def test_versions_generated_data_by_content_excluding_its_timestamp
+    data = { 'generated_at' => '2026-12-01', 'nodes' => [{ 'id' => 'paper' }] }
+    template = Liquid::Template.parse("{{ '/base/assets/data/network.json' | bust_data_cache: data }}")
+    original = template.render!('data' => data)
+
+    assert_match %r{\A/base/assets/data/network\.json\?v=[a-f0-9]{32}\z}, original
+    assert_equal original, template.render!('data' => data.merge('generated_at' => '2026-12-02'))
+    refute_equal original, template.render!('data' => data.merge('nodes' => []))
+  end
 end

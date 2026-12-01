@@ -100,9 +100,8 @@ Repository-specific instructions override these defaults.
 - The publication-access backend has its own
   [deployment and compatibility guide](automation/apps-script/publication-access-request/README.md).
   Preserve its endpoint and private properties/logs; a GitHub push does not deploy it.
-- Deploy through the checked workflow. The inherited `bin/deploy` rewrites a
-  deployment branch and force-pushes; it is not the delivery entrypoint.
-  `bin/cibuild` only invokes Jekyll and is not the full verification suite.
+- Deploy through the checked GitHub Actions workflow. Use `npm run checks:push`
+  for local validation.
 - Before delivery, review the diff and report checks actually run, checks omitted
   and why, and remaining failures. Bump root `VERSION` for a push (the existing
   site release sequence); do not synchronize unrelated package/backend versions.

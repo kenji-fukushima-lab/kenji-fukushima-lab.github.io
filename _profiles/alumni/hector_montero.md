@@ -2,7 +2,7 @@
 align: left # Do not change this
 name: Héctor Montero
 name_native: # if you have a name in a non-latin script, put it here
-position_key: postdoc # Choose this from "position" in _i18n/en.yml
+position_key: postdoc # Choose a key from "positions" in _data/en-us/strings.yml and _data/ja/strings.yml
 image: people/hector_montero.jpg # Put your profile picture in /assets/images/people/
 content: # Leave it blank
 image_circular: false # Do not change this

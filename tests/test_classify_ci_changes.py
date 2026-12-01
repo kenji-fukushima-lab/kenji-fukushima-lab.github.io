@@ -14,6 +14,27 @@ SPEC.loader.exec_module(MODULE)
 
 
 class ClassifyCiChangesTest(unittest.TestCase):
+    def test_build_validators_exercise_production_output_without_deployment(self):
+        for path in (
+            ".github/scripts/validate_generated_feeds.py",
+            ".github/scripts/validate_generated_sitemap.py",
+            ".github/scripts/validate_responsive_images.py",
+        ):
+            with self.subTest(path=path):
+                result = MODULE.classify([path], "push")
+                self.assertEqual("true", result["checks_required"])
+                self.assertEqual("true", result["build_required"])
+                self.assertEqual("false", result["site_changed"])
+                self.assertEqual("false", result["browser_required"])
+                self.assertEqual("false", result["lighthouse_required"])
+
+    def test_version_only_change_can_publish_build_metadata(self):
+        result = MODULE.classify(["VERSION"], "push")
+        self.assertEqual("true", result["checks_required"])
+        self.assertEqual("true", result["site_changed"])
+        self.assertEqual("true", result["build_required"])
+        self.assertEqual("false", result["browser_required"])
+
     def test_documentation_only_selects_formatting_without_runtime_suites(self):
         result = MODULE.classify(["docs/WORKFLOWS.md"], "push")
         for check in MODULE.ALL_LOCAL_CHECKS:

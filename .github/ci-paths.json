@@ -45,7 +45,9 @@
     ".lighthouserc.cjs",
     ".github/ci-paths.json",
     ".github/lighthouse.config.cjs",
+    ".github/scripts/build_site.py",
     ".github/scripts/fetch_repo_stats.py",
+    ".github/scripts/prepare-image-env.sh",
     ".github/scripts/prepare-jekyll-build-env.sh",
     ".github/scripts/purge-page-css.cjs",
     ".github/scripts/run-lighthouse.sh",
@@ -55,6 +57,11 @@
     ".github/scripts/validate_site_artifact.py",
     ".github/scripts/serve_site.py"
   ],
-  "root_public_patterns": ["*.html", "*.xml", "robots.txt", "CNAME", ".nojekyll", "favicon.ico", "*.webmanifest"],
+  "build_validation_files": [
+    ".github/scripts/validate_generated_feeds.py",
+    ".github/scripts/validate_generated_sitemap.py",
+    ".github/scripts/validate_responsive_images.py"
+  ],
+  "root_public_patterns": ["*.html", "*.xml", "robots.txt", "CNAME", ".nojekyll", "favicon.ico", "*.webmanifest", "VERSION"],
   "global_prefixes": ["assets/", "_sass/", "_includes/", "_layouts/", "_plugins/", "_data/"]
 }

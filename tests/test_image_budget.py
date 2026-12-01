@@ -9,10 +9,10 @@ SCRIPT = Path(__file__).resolve().parents[1] / ".github/scripts/check-image-budg
 
 
 class ImageBudgetTest(unittest.TestCase):
-    def run_check(self, root, threshold="10"):
+    def run_check(self, root, threshold="10", *, path=None):
         return subprocess.run(
             ["bash", str(SCRIPT), str(root)], capture_output=True, text=True,
-            env={**os.environ, "MAX_IMAGE_BYTES": threshold},
+            env={**os.environ, "MAX_IMAGE_BYTES": threshold, "PATH": path or os.environ["PATH"]},
         )
 
     def test_accepts_images_at_or_below_the_exact_byte_limit(self):
@@ -50,6 +50,19 @@ class ImageBudgetTest(unittest.TestCase):
             self.assertEqual(1, self.run_check(root, "0").returncode)
             self.assertIn("must be numeric", self.run_check(root, "invalid").stderr)
             self.assertIn("Directory not found", self.run_check(root / "missing").stderr)
+
+    def test_cannot_pass_if_find_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            find = root / "find"
+            find.write_text("#!/bin/sh\necho 'Cannot traverse images' >&2\nexit 1\n")
+            find.chmod(0o755)
+
+            result = self.run_check(root, path=f"{root}{os.pathsep}{os.environ['PATH']}")
+
+            self.assertNotEqual(0, result.returncode)
+            self.assertNotIn("passed", result.stdout)
+            self.assertIn("Cannot traverse images", result.stderr)
 
 
 if __name__ == "__main__":

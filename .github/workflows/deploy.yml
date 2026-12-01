@@ -184,17 +184,15 @@ jobs:
               "baseurl": ""
             }
       - name: Refresh GitHub repository statistics
-        if: needs.preflight.outputs.build_required == 'true' && github.event_name != 'pull_request'
+        if: needs.preflight.outputs.site_changed == 'true' && github.event_name != 'pull_request'
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/fetch_repo_stats.py
       - name: Build site once
         if: needs.preflight.outputs.build_required == 'true'
-        env:
-          JEKYLL_ENV: production
         run: |
           bash .github/scripts/prepare-jekyll-build-env.sh
-          bundle exec jekyll build
+          npm run build
       - name: Write deployment marker
         if: needs.preflight.outputs.build_required == 'true'
         run: printf '%s\n' "${GITHUB_SHA}" > _site/deployment-version.txt
@@ -214,12 +212,6 @@ jobs:
       - name: Validate responsive image dimensions
         if: needs.preflight.outputs.build_required == 'true'
         run: python3 .github/scripts/validate_responsive_images.py _site
-      - name: Validate public artifact files
-        if: needs.preflight.outputs.build_required == 'true'
-        run: python3 .github/scripts/validate_site_artifact.py _site
-      - name: Purge unused CSS
-        if: needs.preflight.outputs.build_required == 'true'
-        run: npm run css:purge
       - name: Check generated local links
         if: needs.preflight.outputs.build_required == 'true'
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0

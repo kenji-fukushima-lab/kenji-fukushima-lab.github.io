@@ -70,10 +70,10 @@ Future-dated posts become eligible only after their timestamp; a missed daily
 run is caught up on the next build. `_scheduled` sources are not moved into
 `_posts` by a bot. See [scheduling](docs/WORKFLOWS.md#scheduled-posts).
 
-The English and Japanese feeds are `/feed.xml` and `/ja/feed.xml`. They are
-built by `_plugins/generated_site_indexes.rb` from publishable native posts,
-not by the inherited template's RSS instructions. The Japanese blog is in
-navigation; the English blog is currently hidden from navigation and `noindex`.
+The Japanese blog feed is available at `/ja/feed.xml` and `/feed.xml`.
+`_plugins/generated_site_indexes.rb` selects publishable posts for the feed.
+The Japanese blog is in navigation. The English blog is hidden from navigation
+and marked `noindex`.
 
 ## Why was my blog or profile submission rejected?
 

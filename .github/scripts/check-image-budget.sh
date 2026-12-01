@@ -23,22 +23,22 @@ get_file_size() {
   fi
 }
 
-violations=()
-while IFS= read -r -d '' file_path; do
-  file_size="$(get_file_size "${file_path}")"
-  if (( file_size > max_bytes )); then
-    violations+=("${file_size}|${file_path}")
-  fi
-# find already reads file metadata. Only launch stat for actual violations.
-done < <(find "${root_dir}" -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' -o -iname '*.gif' \) -size "+${max_bytes}c" -print0)
+# Only inspect oversized files and propagate traversal and stat failures.
+violations="$(
+  find "${root_dir}" -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' -o -iname '*.gif' \) -size "+${max_bytes}c" -print0 |
+    while IFS= read -r -d '' file_path; do
+      file_size="$(get_file_size "${file_path}")" || exit 1
+      printf '%s|%s\n' "${file_size}" "${file_path}"
+    done
+)"
 
-if (( ${#violations[@]} == 0 )); then
+if [[ -z "${violations}" ]]; then
   echo "Image budget check passed (${max_bytes} bytes max per image)."
   exit 0
 fi
 
 echo "Image budget check failed. Files larger than ${max_bytes} bytes:"
-printf '%s\n' "${violations[@]}" | sort -t'|' -k1,1nr | while IFS='|' read -r bytes path; do
+printf '%s\n' "${violations}" | sort -t'|' -k1,1nr | while IFS='|' read -r bytes path; do
   kibibytes=$(( (bytes + 1023) / 1024 ))
   echo " - ${path} (${kibibytes} KiB)"
 done

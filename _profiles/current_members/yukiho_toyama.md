@@ -2,7 +2,7 @@
 align: left # Do not change this
 name: Yukiho Toyama # Replace it with your name
 name_native: 外山 侑穂 (とやま ゆきほ) # if you have a name in a non-latin script, put it here
-position_key: postdoc # Choose this from "position" in _i18n/en.yml
+position_key: postdoc # Choose a key from "positions" in _data/en-us/strings.yml and _data/ja/strings.yml
 image: people/yukiho_toyama.jpeg # Your profile picture in /assets/images/people/
 content: # Leave it blank
 image_circular: false # Do not change this

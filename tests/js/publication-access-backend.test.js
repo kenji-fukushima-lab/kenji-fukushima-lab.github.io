@@ -20,6 +20,16 @@ globalThis.testApi = {
 
 const api = context.testApi;
 
+function requestHistory(rows, ranges = []) {
+  return {
+    getLastRow: () => rows.length + 1,
+    getRange(row, col, height, width) {
+      ranges.push([row, col, height, width]);
+      return { getValues: () => rows.slice(row - 2, row - 2 + height).map((entry) => entry.slice(col - 2, col - 2 + width)) };
+    },
+  };
+}
+
 test("requires a plausible browser form completion time", () => {
   assert.equal(api.isPlausibleFormTiming_(Date.now() - 2_000), true);
   assert.equal(api.isPlausibleFormTiming_(Date.now()), false);
@@ -34,10 +44,7 @@ test("does not rate-limit an address when its verification email failed", () => 
     ["2026-07-23", "B", "Lab", "other@example.org", "hash", "token", "expiry", "", "", "access_sent"],
     ["2026-07-22", "C", "Lab", "old@example.org", "hash", "token", "expiry", "", "", "access_sent"],
   ];
-  const sheet = {
-    getLastRow: () => rows.length + 1,
-    getRange: () => ({ getValues: () => rows }),
-  };
+  const sheet = requestHistory(rows);
 
   const counts = api.requestUsage_(sheet, "2026-07-23", "reader@example.org", new Date());
   assert.equal(counts.total, 2);
@@ -54,25 +61,16 @@ test("reserves quota only for active access emails", () => {
     ["2026-07-23", "", "", "reader@example.org", "", "", future, "", "", "sending_access"],
     ["2026-07-23", "", "", "reader@example.org", "", "", future, "", "", "access_sent"],
   ];
-  let reads = 0;
-  const sheet = {
-    getLastRow: () => rows.length + 1,
-    getRange: (row, column, height, width) => {
-      assert.deepEqual([row, column, height, width], [2, 2, 4, 10]);
-      return {
-        getValues: () => {
-          reads++;
-          return rows;
-        },
-      };
-    },
-  };
-
-  const counts = api.requestUsage_(sheet, "2026-07-23", "reader@example.org", now);
+  const ranges = [];
+  const counts = api.requestUsage_(requestHistory(rows, ranges), "2026-07-23", "reader@example.org", now);
   assert.equal(counts.pendingAccessReservations, 2);
   assert.equal(counts.total, 3);
   assert.equal(counts.forAddress, 3);
-  assert.equal(reads, 1);
+  assert.deepEqual(ranges, [
+    [2, 2, 4, 1],
+    [2, 8, 4, 1],
+    [2, 5, 4, 7],
+  ]);
 });
 
 test("empty request logs require no range read", () => {
@@ -82,14 +80,26 @@ test("empty request logs require no range read", () => {
 
 test("legacy date cells are interpreted in the service timezone", () => {
   const rows = [[new Date("2026-07-22T16:00:00Z"), "", "", " READER@EXAMPLE.ORG ", "", "", "", "", "", "access_sent"]];
-  const counts = api.requestUsage_(
-    { getLastRow: () => 2, getRange: () => ({ getValues: () => rows }) },
-    "2026-07-23",
-    "reader@example.org",
-    new Date()
-  );
+  const counts = api.requestUsage_(requestHistory(rows), "2026-07-23", "reader@example.org", new Date());
   assert.equal(counts.total, 1);
   assert.equal(counts.forAddress, 1);
+});
+
+test("scans date columns and reads details only around records that can affect current limits", () => {
+  const now = new Date("2026-07-23T12:00:00Z");
+  const old = ["2026-04-01", "", "", "reader@example.org", "", "", "2026-04-02T00:00:00Z", "", "", "verification_sent"];
+  const today = ["2026-07-23", "", "", "reader@example.org", "", "", "", "", "", "access_sent"];
+  const rows = [...Array(100).fill(old), today, old, old];
+  const ranges = [];
+  const counts = api.requestUsage_(requestHistory(rows, ranges), "2026-07-23", "reader@example.org", now);
+  assert.equal(counts.total, 1);
+  assert.equal(counts.forAddress, 1);
+  assert.equal(counts.pendingAccessReservations, 0);
+  assert.deepEqual(ranges, [
+    [2, 2, 103, 1],
+    [2, 8, 103, 1],
+    [102, 5, 1, 7],
+  ]);
 });
 
 function backendHarness() {

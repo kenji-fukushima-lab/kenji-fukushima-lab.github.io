@@ -13,7 +13,6 @@
     "test:ui": "playwright test",
     "dev": "bash bin/entry_point.sh",
     "build": "python3 .github/scripts/build_site.py",
-    "repo-stats:prepare": "python3 .github/scripts/build_site.py --prepare-only",
     "css:purge": "node .github/scripts/purge-page-css.cjs"
   },
   "devDependencies": {

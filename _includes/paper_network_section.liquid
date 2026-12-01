@@ -211,7 +211,7 @@
   <script
     id="paper-network-data"
     type="application/json"
-    data-src="{{ '/assets/data/paper-network.json' | relative_url }}?v={{ site.time | date: '%s' }}"
+    data-src="{{ '/assets/data/paper-network.json' | relative_url | bust_data_cache: site.data.paper_network }}"
   ></script>
   <script id="paper-network-i18n" type="application/json">
     {

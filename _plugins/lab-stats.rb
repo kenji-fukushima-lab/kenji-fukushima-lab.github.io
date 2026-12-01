@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require 'jekyll'
+require 'bibtex'
+require_relative 'publication-bibliography'
 require 'time'
 
 module LabStats
@@ -10,18 +12,11 @@ module LabStats
 
     def generate(site)
       now = site.time || Time.now
-      entries = parse_bib_entries(site)
-      years = entries.map { |entry| extract_year(entry) }.compact
-
       site.data['lab_stats'] = {
-        'generated_at' => now.utc.iso8601,
-        'publications_total' => entries.size,
-        'publications_this_year' => years.count(now.year),
+        'generated_at' => now.getutc.iso8601,
+        'publications_total' => count_publications(site),
         'active_members' => count_active_members(site),
-        'github_repositories' => count_github_repositories(site),
-        'rule' => 'all years included',
-        'year_first' => years.min,
-        'year_latest' => years.max
+        'github_repositories' => count_github_repositories(site)
       }
     rescue StandardError => e
       Jekyll.logger.warn('Lab stats:', e.message)
@@ -37,7 +32,7 @@ module LabStats
 
     private
 
-    def parse_bib_entries(site)
+    def count_publications(site)
       bib_file = site.config.dig('scholar', 'bibliography').to_s
       bib_file = 'papers.bib' if bib_file.empty?
 
@@ -45,41 +40,9 @@ module LabStats
       fallback_path = File.join(site.source, '_bibliography', 'papers.bib')
       bib_path = File.file?(path_from_config) ? path_from_config : fallback_path
 
-      return [] unless File.file?(bib_path)
+      return 0 unless File.file?(bib_path)
 
-      entries = []
-      current_entry = []
-      inside_entry = false
-
-      File.foreach(bib_path) do |line|
-        if line.match?(/^\s*@\w+\s*\{/)
-          if inside_entry && !current_entry.empty?
-            entries << current_entry.join
-          end
-          current_entry = [line]
-          inside_entry = true
-          next
-        end
-
-        next unless inside_entry
-
-        current_entry << line
-        if line.strip == '}'
-          entries << current_entry.join
-          current_entry = []
-          inside_entry = false
-        end
-      end
-
-      entries << current_entry.join if inside_entry && !current_entry.empty?
-      entries
-    end
-
-    def extract_year(entry)
-      match = entry.match(/^\s*year\s*=\s*[{"]?\s*(\d{4})/i)
-      return nil unless match
-
-      match[1].to_i
+      PublicationBibliography.read(site, bib_path).entries.size
     end
 
     def count_active_members(site)
@@ -92,8 +55,7 @@ module LabStats
         name = profile.data['name'].to_s.strip
 
         next false if name.empty?
-        next false if relative_path.include?('/template/template.md')
-        next false if position_key == 'future'
+        next false if %w[future alumni].include?(position_key)
         next false unless relative_path.include?('/current_members/')
 
         true

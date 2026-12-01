@@ -1,4 +1,4 @@
-const SOURCE_REVISION = "4be0ed6f62705a6800613d21646effca7d09473136985839291b103bbc39a6e7";
+const SOURCE_REVISION = "bf228a84c5367046f9718a7c0863a258ca8939f7a80874ba0a9ab306ca505a1a";
 
 const CONFIG = Object.freeze({
   TIME_ZONE: "Asia/Tokyo",
@@ -333,26 +333,38 @@ function requestUsage_(sheet, requestDate, email, now) {
     return counts;
   }
 
-  // One snapshot under the script lock keeps rate limits and mail reservations
-  // consistent without transferring the same rows twice.
-  const values = sheet.getRange(2, COL.REQUEST_DATE, lastRow - 1, COL.STATUS - COL.REQUEST_DATE + 1).getValues();
-  values.forEach((row) => {
-    const status = String(row[COL.STATUS - COL.REQUEST_DATE]).trim();
-    const expiresAt = new Date(row[COL.TOKEN_EXPIRES_AT - COL.REQUEST_DATE]);
+  // The caller holds the script lock across these reads. Date and expiry are
+  // sufficient to locate eligible rows even if old records have been reordered.
+  const dates = sheet.getRange(2, COL.REQUEST_DATE, lastRow - 1, 1).getValues();
+  const expiries = sheet.getRange(2, COL.TOKEN_EXPIRES_AT, lastRow - 1, 1).getValues();
+  const candidates = [];
+  dates.forEach(([cell], index) => {
+    const date = Object.prototype.toString.call(cell) === "[object Date]" ? formatRequestDate_(cell) : String(cell);
+    const isToday = date === requestDate;
+    const isUnexpired = new Date(expiries[index][0]) > now;
+    if (isToday || isUnexpired) {
+      candidates.push({ index, isToday, isUnexpired });
+    }
+  });
+  if (!candidates.length) {
+    return counts;
+  }
+
+  const first = candidates[0].index;
+  const last = candidates[candidates.length - 1].index;
+  const details = sheet.getRange(2 + first, COL.EMAIL, last - first + 1, COL.STATUS - COL.EMAIL + 1).getValues();
+  candidates.forEach(({ index, isToday, isUnexpired }) => {
+    const row = details[index - first];
+    const status = String(row[COL.STATUS - COL.EMAIL]).trim();
     const reservesAccessEmail = status === "verification_pending" || status === "verification_sent" || status === "sending_access";
-    if (reservesAccessEmail && !Number.isNaN(expiresAt.getTime()) && expiresAt > now) {
+    if (reservesAccessEmail && isUnexpired) {
       counts.pendingAccessReservations += 1;
     }
-    const date = Object.prototype.toString.call(row[0]) === "[object Date]" ? formatRequestDate_(row[0]) : String(row[0]);
-    if (date !== requestDate || status === "verification_error") {
+    if (!isToday || status === "verification_error") {
       return;
     }
     counts.total += 1;
-    if (
-      String(row[COL.EMAIL - COL.REQUEST_DATE])
-        .trim()
-        .toLowerCase() === email
-    ) {
+    if (String(row[0]).trim().toLowerCase() === email) {
       counts.forAddress += 1;
     }
   });
