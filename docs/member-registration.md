@@ -30,7 +30,7 @@ website listing, not visibility in GitHub. Include only information that may be 
    need **Approve workflows to run**; see [submission workflows](WORKFLOWS.md#submission-workflows).
 5. After merge, the first successful build on or after the requested date publishes
    the profile. A date in the past is caught up by the next build. The existing daily
-   Deploy run normally starts at 08:30 Japan time; GitHub can run it later.
+   Deploy run is scheduled for 00:00 Japan time and may start later.
 
 No automatic merge, direct default-branch push, new daily workflow, or privileged
 publishing token is added. The approval author and comment ID are recorded in the

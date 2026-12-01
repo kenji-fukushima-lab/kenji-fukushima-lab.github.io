@@ -17,8 +17,8 @@ body:
           **A registration PR is created only after Kenji (@kfuku52) approves with `/approve-member`.**
         - PRの確認・マージと公開希望日の両方を満たした後、次の正常なビルドで掲載されます。
           The profile appears after review and merge, on the first successful build on or after the requested date.
-          定期ビルドは毎日08:30（日本時間）に開始予定ですが、遅れる場合があります。
-          The daily build normally starts at 08:30 Japan time and may run later.
+          定期ビルドは毎日00:00（日本時間）に開始予定ですが、遅れる場合があります。
+          The daily build is scheduled for 00:00 Japan time and may run later.
         - 送信後に内容を修正した場合も、福島の新しい承認コメントが必要です。
           Revised content requires a new approval comment from Kenji.
         - GitHubユーザー名は、Issueを送信するアカウントのユーザー名を入力してください。この申請をもとに福島が研究室のプライベートリポジトリ kflab に招待します。

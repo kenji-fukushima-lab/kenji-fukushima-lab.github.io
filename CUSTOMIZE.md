@@ -107,8 +107,8 @@ is not currently advertised in navigation.
 For scheduled content, use `_scheduled/ja/` or `_scheduled/en-us/` with the same
 dated filename format. A future `date` delays publication in either `_posts`
 or `_scheduled`; the next successful eligible build publishes it. The daily
-build is scheduled for 08:30 Japan time, not guaranteed to start at that exact
-time. Sources remain in `_scheduled`, and missed dates are caught up. See the
+build is scheduled for 00:00 Japan time and may start later. Sources remain in
+`_scheduled`, and missed dates are caught up. See the
 [full scheduling rules](docs/WORKFLOWS.md#scheduled-posts).
 
 Drafts and future posts committed to this public repository are still public

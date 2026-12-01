@@ -120,7 +120,7 @@ def main() -> int:
         f"- Website publication date: **{publish_on} (Asia/Tokyo)**\n"
         f"- Profile: `{paths[0]}`\n\n"
         "After review and merge, the next successful build on or after the publication date will list this member. "
-        "The normal daily build starts at 08:30 Japan time and may run later. "
+        "The daily build is scheduled for 00:00 Japan time and may run later. "
         "The issue, PR, source files, and attachments are public immediately.\n\n"
         "This PR contains the issue content from the approval event. "
         "Editing the issue does not update this PR; @kfuku52 must post a new /approve-member comment to approve revised content.\n\n"

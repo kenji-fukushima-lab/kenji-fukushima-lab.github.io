@@ -39,7 +39,7 @@ and the independent `Link health` workflow consume that artifact.
 5. **Deploy** publishes only after all applicable checks pass, never for pull
    requests. It verifies that the public deployment marker serves the expected
    commit. The daily run refreshes data; Sunday's UTC schedule additionally runs
-   the full browser and Lighthouse suites (Monday 08:30 Japan time). Manual
+   the full browser and Lighthouse suites (Monday 00:00 Japan time). Manual
    Deploy runs also select full coverage; the optional `axe_path` input can
    narrow the accessibility route sweep.
 6. **Link health** starts after a successful trusted main-branch Deploy run.
@@ -317,10 +317,11 @@ the filename's date with a timestamp or explicit offset. Naive dates use
 `Asia/Tokyo`, also the site's time zone. Invalid dated Markdown paths or calendar
 dates fail the build; they are not silently retained for an impossible date.
 
-The single daily `Deploy site` run checks at 08:30 Japan time (GitHub may execute
-later). `_plugins/scheduled_posts.rb` reads due and overdue posts through Jekyll's
-native publisher before feed generation and language coordination. Push/manual
-builds also publish posts whose timestamps have passed. Sources remain in
+The single daily `Deploy site` run is scheduled for 00:00 Japan time (15:00 UTC
+the previous day). GitHub may start it later. `_plugins/scheduled_posts.rb`
+reads due and overdue posts through Jekyll's native publisher before feed
+generation and language coordination. Push/manual builds also publish posts
+whose timestamps have passed. Sources remain in
 `_scheduled` after publication; edit them there, or move them to `_posts` in a
 normal reviewed change. Duplicate paths across the two directories fail the build.
 
@@ -383,12 +384,6 @@ retain full history for sitemap timestamps. Missing history fails classification
 Build metadata caches persist compiled JavaScript, taxonomy decisions and sitemap
 Git answers between runs. Each build saves an updated cache; it does not freeze
 time-sensitive records under an immutable source-only key.
-
-PurgeCSS 7 removes the vulnerable `fast-glob` → `micromatch` → `braces` dependency
-path introduced in PurgeCSS 8. Its scoped `postcss-selector-parser` override selects
-the corrected 7.1.6 parser; generated CSS and browser checks verify compatibility.
-Remove this override and upgrade PurgeCSS when its supported dependency graph
-passes the dependency audit and the same site checks.
 
 Start with `npm run checks:push`. Download `formatting-diff`,
 `browser-failure-*`, `lighthouse-failure-*` or `lighthouse-retry-*` (JSON), or `link-health-*` as
