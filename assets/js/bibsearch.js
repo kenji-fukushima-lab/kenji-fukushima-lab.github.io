@@ -58,8 +58,9 @@ const i18n = {
   badgeError: isJapanesePage ? "外部バッジの読み込みに失敗しました。" : "Failed to load external badges.",
   citationHydrating: isJapanesePage ? "被引用数を更新中..." : "Refreshing citation counts...",
   citationHydrated: isJapanesePage ? "被引用数を更新しました。" : "Citation counts refreshed.",
-  leadRoleLabel: isJapanesePage ? "(共)筆頭または(共)責任著者に研究室メンバーを含む" : "Lab members among (co-)first or (co-)corresponding authors",
+  leadRoleLabel: isJapanesePage ? "ラボメンバーが(共)筆頭または(共)責任著者" : "Lab (co-)first or (co-)corresponding author",
   otherRoleLabel: isJapanesePage ? "それ以外" : "Other",
+  preprintLabel: isJapanesePage ? "プレプリント" : "Preprint",
   paperCountAxisLabel: isJapanesePage ? "論文数" : "Number of publications",
   firstAuthorRoleFacetOption: isJapanesePage ? "(共)筆頭" : "(co-)first",
   correspondingAuthorRoleFacetOption: isJapanesePage ? "(共)責任" : "(co-)corresponding",
@@ -134,6 +135,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const badgeLoadButton = document.getElementById("pub-load-badges");
   const activeCountNode = document.getElementById("pub-active-count");
   const badgeStatusNode = document.getElementById("pub-badge-status");
+  const yearChartCanvas = document.getElementById("pub-chart-year");
 
   const bibliographyItems = Array.from(publicationsRoot.querySelectorAll("ol.bibliography > li"));
   if (!bibliographyItems.length) {
@@ -219,8 +221,9 @@ document.addEventListener("DOMContentLoaded", () => {
   let citationHydrationPromise = null;
   let inputDebounceId = null;
   let lastTrackedSearch = "";
-  let chartsReadyAttempts = 0;
-  let charts = { byYear: null };
+  let yearChart;
+  let lastYearChartKey;
+  const hiddenChartRoles = new Set();
 
   if (!hasExternalAltmetricEmbeds) {
     if (badgeLoadButton) badgeLoadButton.style.display = "none";
@@ -420,121 +423,107 @@ document.addEventListener("DOMContentLoaded", () => {
     return { themeColor, textColor, dividerColor, secondaryColor };
   };
 
-  const ensureChartObject = () => {
-    if (window.Chart) return true;
-    chartsReadyAttempts += 1;
-    if (chartsReadyAttempts > 20) return false;
-    setTimeout(() => updateDashboard(lastRenderedEntries), 300);
-    return false;
-  };
+  const updateDashboard = (visibleEntries) => {
+    // Chart.js is loaded by a deferred script before DOMContentLoaded.
+    if (!yearChartCanvas || !window.Chart) return;
 
-  const upsertChart = (chartKey, canvasId, type, labels, datasets, configOverrides = {}) => {
-    const canvas = document.getElementById(canvasId);
-    if (!canvas) return;
-    const palette = getChartPalette();
-
-    if (charts[chartKey]) {
-      charts[chartKey].data.labels = labels;
-      charts[chartKey].data.datasets = datasets;
-      charts[chartKey].update();
-      return;
+    const countsByRole = {
+      lead: fullYearRange.map(() => ({ total: 0, preprints: 0 })),
+      other: fullYearRange.map(() => ({ total: 0, preprints: 0 })),
+    };
+    for (const entry of visibleEntries) {
+      const count = countsByRole[entry.leadRole ? "lead" : "other"][entry.year - minYear];
+      if (!count) continue;
+      count.total += 1;
+      if (entry.articleType === ARTICLE_TYPE_PREPRINT) count.preprints += 1;
     }
 
-    charts[chartKey] = new window.Chart(canvas, {
-      type,
-      data: {
-        labels,
-        datasets,
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        animation: false,
-        plugins: {
-          legend: {
-            display: true,
-            labels: {
-              color: palette.textColor,
-            },
-          },
-        },
-        scales: {
-          x: {
-            ticks: { color: palette.textColor },
-            grid: { color: palette.dividerColor },
-          },
-          y: {
-            ticks: { color: palette.textColor, precision: 0 },
-            grid: { color: palette.dividerColor },
-          },
-        },
-        ...configOverrides,
-      },
-    });
-  };
-
-  const updateDashboard = (visibleEntries) => {
-    if (!ensureChartObject()) return;
-
-    const byYear = new Map(fullYearRange.map((yearLabel) => [yearLabel, { lead: 0, other: 0 }]));
-    visibleEntries.forEach((entry) => {
-      const yearLabel = entry.year.toString();
-      if (!byYear.has(yearLabel)) return;
-      const bucket = byYear.get(yearLabel);
-      if (entry.leadRole) {
-        bucket.lead += 1;
-      } else {
-        bucket.other += 1;
-      }
-    });
-
-    const yearLabels = fullYearRange;
+    const chartKey = `${document.documentElement.dataset.theme}:${JSON.stringify(countsByRole)}`;
+    if (chartKey === lastYearChartKey) return;
     const palette = getChartPalette();
-    const yearLeadValues = yearLabels.map((label) => byYear.get(label).lead);
-    const yearOtherValues = yearLabels.map((label) => byYear.get(label).other);
+    const preprintBorderWidth = 2;
 
-    const createUnitDatasets = (values, label, color, role) => {
-      const maxValue = Math.max(0, ...values);
-      return Array.from({ length: maxValue }, (_, unitLevel) => ({
-        label,
-        data: yearLabels.map((_, index) => (values[index] > unitLevel ? 1 : 0)),
-        backgroundColor: color,
-        borderColor: palette.dividerColor,
-        borderWidth: 1,
-        borderSkipped: false,
-        stack: "publication-counts",
-        unitRole: role,
-        unitLevel,
-      }));
+    const createUnitDatasets = (role, label, color) => {
+      const counts = countsByRole[role];
+      const max = Math.max(...counts.map(({ total }) => total));
+      return Array.from({ length: max }, (_, unitLevel) => {
+        // Place the preprints at the top of each author role's portion of the stack.
+        const isPreprint = counts.map(({ total, preprints }) => unitLevel >= total - preprints && unitLevel < total);
+        const borderColor = isPreprint.map((preprint) => (preprint ? palette.textColor : palette.dividerColor));
+        const borderWidth = isPreprint.map((preprint) => (preprint ? preprintBorderWidth : 1));
+        return {
+          label,
+          data: counts.map(({ total }) => (total > unitLevel ? 1 : 0)),
+          backgroundColor: color,
+          borderColor,
+          borderWidth,
+          hoverBorderColor: borderColor,
+          hoverBorderWidth: borderWidth,
+          borderSkipped: false,
+          stack: "publication-counts",
+          hidden: hiddenChartRoles.has(role),
+          unitRole: role,
+          unitLevel,
+        };
+      });
     };
 
-    const yearDatasets = [
-      ...createUnitDatasets(yearLeadValues, i18n.leadRoleLabel, palette.themeColor, "lead"),
-      ...createUnitDatasets(yearOtherValues, i18n.otherRoleLabel, palette.secondaryColor, "other"),
+    const datasets = [
+      ...createUnitDatasets("lead", i18n.leadRoleLabel, palette.themeColor),
+      ...createUnitDatasets("other", i18n.otherRoleLabel, palette.secondaryColor),
     ];
-
-    upsertChart("byYear", "pub-chart-year", "bar", yearLabels, yearDatasets, {
+    const options = {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
       plugins: {
         legend: {
-          display: true,
           labels: {
             color: palette.textColor,
-            filter: (legendItem, chartData) => {
-              const dataset = chartData.datasets?.[legendItem.datasetIndex];
-              return dataset?.unitLevel === 0;
+            boxWidth: 20,
+            generateLabels: (chart) => {
+              const labels = [];
+              chart.data.datasets.forEach((dataset, datasetIndex) => {
+                if (dataset.unitLevel !== 0) return;
+                labels.push({
+                  text: dataset.label,
+                  fillStyle: dataset.backgroundColor,
+                  strokeStyle: palette.dividerColor,
+                  fontColor: palette.textColor,
+                  lineWidth: 1,
+                  hidden: !chart.isDatasetVisible(datasetIndex),
+                  datasetIndex,
+                });
+              });
+              labels.push({
+                text: i18n.preprintLabel,
+                fillStyle: "transparent",
+                strokeStyle: palette.textColor,
+                fontColor: palette.textColor,
+                lineWidth: preprintBorderWidth,
+              });
+              return labels;
             },
+          },
+          onClick: (_, { datasetIndex }, { chart }) => {
+            const role = chart.data.datasets[datasetIndex]?.unitRole;
+            if (!role) return;
+            const hidden = !hiddenChartRoles.has(role);
+            if (hidden) hiddenChartRoles.add(role);
+            else hiddenChartRoles.delete(role);
+            for (const dataset of chart.data.datasets) {
+              if (dataset.unitRole === role) dataset.hidden = hidden;
+            }
+            chart.update();
           },
         },
         tooltip: {
+          filter: ({ raw }) => raw > 0,
           callbacks: {
-            label: (context) => {
-              const dataset = context.dataset;
-              if (!dataset || dataset.unitLevel !== 0) return null;
-              const yearIndex = context.dataIndex;
-              if (dataset.unitRole === "lead") {
-                return `${i18n.leadRoleLabel}: ${yearLeadValues[yearIndex]}`;
-              }
-              return `${i18n.otherRoleLabel}: ${yearOtherValues[yearIndex]}`;
+            label: ({ dataset, dataIndex }) => {
+              const { total, preprints } = countsByRole[dataset.unitRole][dataIndex];
+              const roleTotal = `${dataset.label}: ${total}`;
+              return dataset.unitLevel >= total - preprints ? [roleTotal, i18n.preprintLabel] : roleTotal;
             },
           },
         },
@@ -557,7 +546,15 @@ document.addEventListener("DOMContentLoaded", () => {
           grid: { color: palette.dividerColor },
         },
       },
-    });
+    };
+    if (yearChart) {
+      yearChart.data.datasets = datasets;
+      yearChart.options = options;
+      yearChart.update();
+    } else {
+      yearChart = new window.Chart(yearChartCanvas, { type: "bar", data: { labels: fullYearRange, datasets }, options });
+    }
+    lastYearChartKey = chartKey;
   };
 
   const seedCitationCountsFromStatic = () => {
@@ -990,5 +987,9 @@ document.addEventListener("DOMContentLoaded", () => {
   initializeFromHash();
   seedCitationCountsFromStatic();
   applyFiltersAndRender();
+  if (yearChart) {
+    const themeObserver = new MutationObserver(() => updateDashboard(lastRenderedEntries));
+    themeObserver.observe(document.documentElement, { attributeFilter: ["data-theme"] });
+  }
   observeBadgesInViewport();
 });

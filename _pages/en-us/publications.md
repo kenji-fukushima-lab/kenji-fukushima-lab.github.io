@@ -27,9 +27,10 @@ chart:
 
 {% include bib_search.liquid %}
 
-<p class="publication-author-legend" aria-label="Author highlighting legend">
+<p class="publication-author-legend" aria-label="Author legend">
   <span class="lab-member-author">Lab member</span>
   <span>Highlighted author names indicate contributions made as members of the Fukushima Lab.</span>
+  <span><sup>‡</sup> Equal contribution</span>
 </p>
 
 <div class="publications" data-analytics-context="publications">

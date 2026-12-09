@@ -27,6 +27,7 @@ chart:
 <p class="publication-author-legend" aria-label="著者表示の凡例">
   <span class="lab-member-author">ラボメンバー</span>
   <span>この表示の著者名は、植物進化研究室のメンバーとして論文に貢献したことを示します。</span>
+  <span><sup>‡</sup> 同等の貢献</span>
 </p>
 
 <div class="publications" data-analytics-context="publications">

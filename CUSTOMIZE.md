@@ -130,6 +130,8 @@ and supported buttons are defined in [\_layouts/bib.liquid](_layouts/bib.liquid)
   `Family, Given and Family, Given`; keep names consistent with the author list.
   Coauthor URLs and name aliases live in [\_data/coauthors.yml](_data/coauthors.yml)
   and [\_data/coauthor_aliases.yml](_data/coauthor_aliases.yml).
+- `equal_contribution_authors` uses the same name format and adds the `‡` marker
+  independently of the author roles used by filters and the coauthor network.
 - Validate bibliography structure with `npm run checks:push`. The independent
   Link health workflow additionally checks external bibliography URLs.
 

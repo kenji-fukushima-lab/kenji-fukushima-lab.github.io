@@ -53,6 +53,7 @@
 {% assign cofirst_authors = '' %}
 {% assign corresponding_raw = entry.corresponding_authors | default: '' | strip %}
 {% assign cofirst_raw = entry.cofirst_authors | default: '' | strip %}
+{% assign equal_contribution_authors = entry.equal_contribution_authors | default: '' | downcase | strip | split: ' and ' %}
 {% assign highlight_list = entry.highlight | downcase | strip | split: ' and ' %}
 {% assign lab_member_values = '' %}
 {% if corresponding_raw != '' %}
@@ -209,6 +210,9 @@
         {%- if cofirst_authors contains full_name_normalized -%}
           {%- assign author_markers = author_markers | append: '†' -%}
         {%- endif -%}
+        {%- if equal_contribution_authors contains full_name_normalized -%}
+          {%- assign author_markers = author_markers | append: '‡' -%}
+        {%- endif -%}
         {%- if corresponding_authors contains full_name_normalized -%}
           {%- assign author_markers = author_markers | append: '*' -%}
         {%- endif -%}
@@ -275,6 +279,10 @@
         {% assign more_authors_show = '' %}
         {%- for author in entry.author_array offset: author_array_limit -%}
           {% assign more_authors_show = more_authors_show | append: author.first | append: ' ' | append: author.last %}
+          {% assign full_name_normalized = author.last | append: ', ' | append: author.first | regex_replace: '[*∗†‡§¶‖&^]', '' | downcase | strip %}
+          {% if equal_contribution_authors contains full_name_normalized %}
+            {% assign more_authors_show = more_authors_show | append: '‡' %}
+          {% endif %}
           {% unless forloop.last %}
             {% assign more_authors_show = more_authors_show | append: ', ' %}
           {% endunless %}

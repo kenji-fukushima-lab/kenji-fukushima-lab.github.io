@@ -1,6 +1,17 @@
 const { test, expect } = require("@playwright/test");
 
 for (const path of ["/publications/", "/ja/publications/"]) {
+  test(`marks equal contributions without changing author roles at ${path}`, async ({ page }) => {
+    await page.goto(path);
+    const entry = page.locator('.publication-entry[data-key="albertSarracenia2025"]');
+    await expect(entry.locator(".author")).toContainText("Jonathan Kirshner‡");
+    await expect(entry.locator(".author")).toContainText("Christopher Page‡");
+    await expect(entry.locator(".author sup")).toHaveText(["*", "‡", "‡"]);
+    await expect(entry).toHaveAttribute("data-co-first", "");
+    await expect(entry).not.toContainText("Jonathan Kirshner and Christopher Page contributed equally.");
+    await expect(page.locator(".publication-author-legend")).toContainText(path.startsWith("/ja/") ? "同等の貢献" : "Equal contribution");
+  });
+
   test(`keeps result groups and updates highlights when different searches match the same publications at ${path}`, async ({ page }) => {
     await page.goto(path);
     const publications = page.locator("#publications-results .publication-entry");
@@ -33,22 +44,55 @@ for (const path of ["/publications/", "/ja/publications/"]) {
     expect(await heading.evaluate((node) => node.isConnected)).toBe(false);
   });
 
-  test(`year chart keeps the same totals as the filtered publications at ${path}`, async ({ page }) => {
+  test(`year chart outlines preprints and follows publication filters at ${path}`, async ({ page }) => {
     await page.goto(path, { waitUntil: "domcontentloaded" });
-    const chartTotal = () =>
-      page.evaluate(() => {
+    const legendText = path.startsWith("/ja/") ? "プレプリント" : "Preprint";
+    const chartCounts = () =>
+      page.evaluate((label) => {
         const chart = window.Chart?.getChart(document.getElementById("pub-chart-year"));
-        return chart ? chart.data.datasets.reduce((sum, dataset) => sum + dataset.data.reduce((total, count) => total + count, 0), 0) : -1;
-      });
+        const legend = chart?.legend.legendItems.find((item) => item.text === label);
+        if (!legend) return null;
+        const counts = {};
+        chart.data.datasets.forEach((dataset, datasetIndex) => {
+          const bars = chart.getDatasetMeta(datasetIndex).data;
+          dataset.data.forEach((value, yearIndex) => {
+            if (!value) return;
+            const count = (counts[chart.data.labels[yearIndex]] ??= { total: 0, preprints: 0 });
+            count.total += value;
+            if (bars[yearIndex].options.borderColor === legend.strokeStyle) count.preprints += value;
+          });
+        });
+        return counts;
+      }, legendText);
     const publications = page.locator("#publications-results .publication-entry");
-    await expect.poll(chartTotal).toBe(await publications.count());
-    const allCount = await publications.count();
+    const publicationCounts = () =>
+      publications.evaluateAll((entries) => {
+        const counts = {};
+        for (const { dataset } of entries) {
+          const count = (counts[dataset.year] ??= { total: 0, preprints: 0 });
+          count.total += 1;
+          if (dataset.articleType === "preprint") count.preprints += 1;
+        }
+        return counts;
+      });
+
+    await expect.poll(() => publications.count()).toBeGreaterThan(25);
+    const allCounts = await publicationCounts();
+    expect(Object.values(allCounts).some(({ preprints }) => preprints > 0)).toBe(true);
+    await expect.poll(chartCounts).toEqual(allCounts);
     const oldestYear = await page.locator("#facet-year option").last().getAttribute("value");
     await page.locator("#facet-year").selectOption(oldestYear);
-    await expect.poll(chartTotal).toBe(await publications.count());
-    expect(await chartTotal()).toBeLessThan(allCount);
+    await expect.poll(chartCounts).toEqual({ [oldestYear]: allCounts[oldestYear] });
     await page.locator("#pub-reset-filters").click();
-    await expect.poll(chartTotal).toBe(allCount);
+    await page.locator("#facet-article-type").selectOption({ label: "Preprint" });
+    const preprintCounts = Object.fromEntries(
+      Object.entries(allCounts)
+        .filter(([, { preprints }]) => preprints > 0)
+        .map(([year, { preprints }]) => [year, { total: preprints, preprints }])
+    );
+    await expect.poll(chartCounts).toEqual(preprintCounts);
+    await page.locator("#pub-reset-filters").click();
+    await expect.poll(chartCounts).toEqual(allCounts);
   });
 
   test(`keeps year options newest first and filters by year at ${path}`, async ({ page }) => {

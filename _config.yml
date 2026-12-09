@@ -361,6 +361,7 @@ filtered_bibtex_keywords:
     code,
     cofirst_authors,
     corresponding_authors,
+    equal_contribution_authors,
     google_scholar_id,
     html,
     inspirehep_id,
