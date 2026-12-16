@@ -1,0 +1,44 @@
+leaf_development:
+  image: fukushima_2015_fig_s1.svg
+  width: 780
+  source: Fukushima et al. (2015), Nature Communications
+  doi: 10.1038/ncomms7450
+  panel: S1
+
+glands:
+  image: wakatake_2026_fig_1b.png
+  width: 450
+  source: Wakatake & Fukushima (2026)
+  doi: 10.1111/nph.70848
+  panel: 1b
+  photo: Fukushima et al. (2021)
+  photo_doi: 10.1098/rspb.2020.2568
+
+nuclease:
+  image: wakatake_2026_fig_5a_structure.png
+  width: 450
+  source: Wakatake & Fukushima (2026)
+  doi: 10.1111/nph.70848
+  panel: 5a
+
+expression_convergence:
+  image: fukushima_pollock_2023_fig_3b.svg
+  width: 760
+  source: Fukushima & Pollock (2023)
+  doi: 10.1038/s41559-022-01932-7
+  panel: 3b
+
+symbiosis_genes:
+  image: montero_2025_fig_1.png
+  width: 740
+  source: Montero et al. (2025)
+  doi: 10.1111/nph.70544
+  panel: "1"
+
+nepenthes_genome:
+  image: saul_2023_circos.svg
+  width: 450
+  source: Saul et al. (2023), bioRxiv
+  doi: 10.1101/2023.06.14.544965
+  figure_label: Supplementary Fig.
+  panel: 10a

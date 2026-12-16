@@ -58,8 +58,8 @@ images:
     mobile_src: /assets/img/home-hero/site-nicotiana-small.jpg
   - src: /assets/img/home-hero/site-office.jpg
     mobile_src: /assets/img/home-hero/site-office-small.jpg
-  - src: /assets/img/home-hero/site-plant-gene.jpg
-    mobile_src: /assets/img/home-hero/site-plant-gene-small.jpg
+  - src: /assets/img/home-hero/site-plant-genome.jpg
+    mobile_src: /assets/img/home-hero/site-plant-genome-small.jpg
   - src: /assets/img/home-hero/site-tea-room.jpg
     mobile_src: /assets/img/home-hero/site-tea-room-small.jpg
   - src: /assets/img/home-hero/site-triphyophyllum.jpg

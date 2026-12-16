@@ -47,12 +47,12 @@ schema_type: WebPage
 
 ## 表現型可塑性
 
-<div class="project-media-split">
+<div class="project-media-split" data-media-layout="double">
   <div class="project-media-split__body" markdown="1">
 生物は環境に応じて体のつくりを変えることができます。その変化が特に顕著な場合、表現型可塑性と呼ばれます。いくつかの食虫植物はこの表現型可塑性を示し、捕虫葉と光合成葉を作り分けます。捕虫葉は常に光合成葉を祖先として進化していることを考えると、この可塑性の中に捕虫葉進化のヒントが隠されているかもしれません。私たちは食虫植物フクロユキノシタを用いて、この謎に取り組んでいます。
   </div>
   <div class="project-media-split__media">
-    <img src="/assets/img/projects/cephalotus_heterophylly.jpg" alt="Cephalotus follicularis" width="450"/>
+    <img src="/assets/img/projects/cephalotus_heterophylly.jpg" alt="15°Cでは主に平らな光合成葉を、25°Cでは袋型の捕虫葉をつけるフクロユキノシタ" width="900"/>
   </div>
 </div>
 
@@ -62,11 +62,20 @@ schema_type: WebPage
 
 「進化」というと、連続的な変化を思い浮かべるかもしれません。しかし実際には、「中間」が見当たらず、突然出現したように見える形態もあります。食虫植物の袋型捕虫葉は、その代表例といえるでしょう。その秘密は、生物の形づくり、すなわち発生過程にあるはずです。
 
+{% include research_figure.liquid id="leaf_development" alt="よく似た葉原基から、シロイヌナズナの平らな葉、ノウゼンハレンの盾状葉、サラセニア・プルプレアの袋型捕虫葉がそれぞれ発生する過程を示すモデル。" %}
+
 <div style="margin-top: 30px;"></div>
 
 ## 細胞種進化
 
+<div class="project-media-split" data-media-layout="half">
+  <div class="project-media-split__body" markdown="1">
 生物の体は細胞の集まりです。体の進化を突き詰めていくと、細胞種の進化として理解できます。食虫植物には、他の植物には見られない特殊な細胞が数多く存在します。それらの細胞は、食虫植物進化の過程でどのように誕生したのでしょうか。
+  </div>
+  <div class="project-media-split__media">
+    {% include research_figure.liquid id="glands" alt="捕虫葉の内壁の上部には大型の腺が、下部には大型と小型の腺がある。" caption="フクロユキノシタの捕虫葉にある大小2種類の腺。" %}
+  </div>
+</div>
 
 <div style="margin-top: 30px;"></div>
 
@@ -86,7 +95,14 @@ schema_type: WebPage
 
 ## 遺伝子配列進化
 
+<div class="project-media-split" data-media-layout="half">
+  <div class="project-media-split__body" markdown="1">
 遺伝子の塩基配列（ATGC）はタンパク質のアミノ酸配列を規定します。そして、アミノ酸配列はタンパク質構造を、タンパク質構造はその機能を、さらにタンパク質機能は高次の生命階層を経て生物のマクロな形質へと影響を及ぼします。遺伝子配列と形質のあいだにはさまざまなレイヤーがありますが、たった一つのアミノ酸置換をもたらす配列変化が、生存に直結することもしばしばあります。私たちは、形質進化を引き起こした遺伝子配列の変化を探索しています。
+  </div>
+  <div class="project-media-split__media">
+    {% include research_figure.liquid id="nuclease" alt="タンパク質の立体構造とその拡大図。収斂したアミノ酸置換を赤で、分岐した置換を青で示す。" caption="S1–P1ヌクレアーゼのアミノ酸置換（図の一部）。" %}
+  </div>
+</div>
 
 <div style="margin-top: 30px;"></div>
 
@@ -94,11 +110,15 @@ schema_type: WebPage
 
 コードされるタンパク質のアミノ酸配列が変わらなくても、遺伝子の機能が変化することはあります。遺伝子の発現量や発現場所の変化による、調節的変異を介した進化です。このような遺伝子発現進化は、とくに転用進化と深く関わる過程であり、重点的に研究しています。
 
+{% include research_figure.liquid id="expression_convergence" alt="左の系統樹で黒と水色の枝からそれぞれピンク色の枝が分かれ、右のグラフでは両者の発現量が同じ水準に近づく。" caption="遺伝子発現の収斂進化を示す模式図。ピンク色の2系統で、発現量の最適値が独立に同じ水準へと変化する。" %}
+
 <div style="margin-top: 30px;"></div>
 
 ## 遺伝子喪失
 
 何かを獲得することだけが進化ではありません。何かを失うこともまた、生物進化を構成する重要な過程です。何か新しい形質が成立する裏で、特定の遺伝子が失われることもしばしばあります。遺伝子喪失は、遺伝子重複とは対照的な進化プロセスですが、その進化的意義は遺伝子重複に比肩します。
+
+{% include research_figure.liquid id="symbiosis_genes" alt="植物の系統樹とヒートマップ。複数の食虫植物の系統で、アーバスキュラー菌根共生に関わる遺伝子の多くが検出されない。" caption="被子植物におけるアーバスキュラー菌根共生関連遺伝子の分布。紫は検出、灰色は未検出。" %}
 
 <div style="margin-top: 30px;"></div>
 

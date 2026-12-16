@@ -100,12 +100,12 @@ schema_type: WebPage
 
 ## ゲノム生物学
 
-<div class="project-media-split">
+<div class="project-media-split" data-media-layout="half">
   <div class="project-media-split__body" markdown="1">
 ゲノムに刻まれた膨大な情報は、生物の由来や特徴を理解するための重要な手がかりとなります。全ゲノム配列を解読し、遺伝子の構造を予測し、その遺伝子がどのような機能をもつかを推測することは、ゲノムから生物学的発見を引き出すための重要な基盤です。PacBioやOxford Nanoporeのようなロングリードシークエンサーと染色体立体配座捕捉法（Hi-C法）を組み合わせることで、染色体スケールのゲノムアセンブリーを取得できます。配列取得までは分子生物学実験が必要であり、その後は生命情報科学の手法が中心となります。
   </div>
   <div class="project-media-split__media">
-    <img src="/assets/img/projects/plant-gene-from-herbs-leaves-generative-ai_small.jpg" alt="Genomics" width="300"/>
+    {% include research_figure.liquid id="nepenthes_genome" alt="ウツボカズラ属の一種の染色体を円周に沿って並べ、遺伝子の分布を青、反復配列の分布を種類別に内側の6色で示した図。" caption="<i>Nepenthes gracilis</i> の染色体上の遺伝子と反復配列の分布。" %}
   </div>
 </div>
 

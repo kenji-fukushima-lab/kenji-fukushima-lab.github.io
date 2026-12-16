@@ -45,12 +45,12 @@ Convergent evolution is not limited to form and function. When we examine conver
 
 ## Phenotypic plasticity
 
-<div class="project-media-split">
+<div class="project-media-split" data-media-layout="double">
   <div class="project-media-split__body" markdown="1">
 Organisms can alter their body plans in response to the environment. When those changes are especially pronounced, the phenomenon is called phenotypic plasticity. Some carnivorous plants show this plasticity by producing both trapping leaves and photosynthetic leaves. Because trapping leaves always evolved from photosynthetic leaves, this plasticity may preserve clues to how carnivorous leaves originated. We are tackling this question using the Australian pitcher plant _Cephalotus follicularis_.
   </div>
   <div class="project-media-split__media">
-    <img src="/assets/img/projects/cephalotus_heterophylly.jpg" alt="Cephalotus follicularis" width="450"/>
+    <img src="/assets/img/projects/cephalotus_heterophylly.jpg" alt="Cephalotus follicularis with mostly flat leaves at 15°C and pitcher-shaped leaves at 25°C" width="900"/>
   </div>
 </div>
 
@@ -60,11 +60,20 @@ Organisms can alter their body plans in response to the environment. When those 
 
 When people think of evolution, they often imagine gradual, continuous change. But some forms seem to appear abruptly, with no obvious intermediates. Pitcher-shaped trapping leaves in carnivorous plants are a good example. We think the key to this apparent leap lies in development, the process by which organs take shape.
 
+{% include research_figure.liquid id="leaf_development" alt="Model showing how similar leaf primordia develop into a flat leaf in Arabidopsis, a peltate leaf in nasturtium and a pitcher in Sarracenia purpurea." %}
+
 <div style="margin-top: 30px;"></div>
 
 ## Cell type evolution
 
+<div class="project-media-split" data-media-layout="half">
+  <div class="project-media-split__body" markdown="1">
 Organisms are assemblies of cells, and the evolution of body form can ultimately be understood as the evolution of cell types. Carnivorous plants possess many specialized cell types that are absent from other plants. How did these novel cells arise during the evolution of carnivory?
+  </div>
+  <div class="project-media-split__media">
+    {% include research_figure.liquid id="glands" alt="Large glands occur on both the upper and lower pitcher walls, while small glands occur only on the lower wall." caption="Two types of glands in the pitcher of Cephalotus follicularis." %}
+  </div>
+</div>
 
 <div style="margin-top: 30px;"></div>
 
@@ -84,7 +93,14 @@ Gene duplication does not always occur one gene at a time. Whole-genome duplicat
 
 ## Gene sequence evolution
 
+<div class="project-media-split" data-media-layout="half">
+  <div class="project-media-split__body" markdown="1">
 DNA sequence determines amino-acid sequence, amino-acid sequence shapes protein structure, protein structure influences protein function, and protein function ultimately affects organismal traits through higher levels of biological organization. Even though many layers separate sequence from phenotype, a single amino-acid change can sometimes have direct consequences for survival. We search for the sequence changes that drove trait evolution.
+  </div>
+  <div class="project-media-split__media">
+    {% include research_figure.liquid id="nuclease" alt="The protein structures and close-ups show convergent amino acid substitutions in red and divergent substitutions in blue." caption="Amino acid substitutions in S1–P1 nuclease (detail)." %}
+  </div>
+</div>
 
 <div style="margin-top: 30px;"></div>
 
@@ -92,11 +108,15 @@ DNA sequence determines amino-acid sequence, amino-acid sequence shapes protein 
 
 Gene function can evolve even when the encoded protein sequence does not change. Regulatory changes that alter when, where, or how strongly a gene is expressed can also reshape traits. We are especially interested in this process because it is closely tied to evolutionary co-option.
 
+{% include research_figure.liquid id="expression_convergence" alt="Two pink branches arise separately from black and blue branches in the tree on the left. Their expression levels converge in the graph on the right." caption="A model of convergent gene expression evolution. The two lineages in pink independently evolve the same optimal expression level." %}
+
 <div style="margin-top: 30px;"></div>
 
 ## Gene loss
 
 Evolution is not only about gaining something new. Losing genes is also an important component of evolutionary change. The emergence of new traits is often accompanied by the loss of specific genes. Gene loss is the counterpart of gene duplication, and its evolutionary significance can be just as great.
+
+{% include research_figure.liquid id="symbiosis_genes" alt="A phylogenetic tree and heatmap show that several carnivorous plant lineages lack many of the genes associated with arbuscular mycorrhizal symbiosis." caption="Arbuscular mycorrhizal symbiosis genes across flowering plants. Purple indicates a detected gene and grey an undetected gene." %}
 
 <div style="margin-top: 30px;"></div>
 
