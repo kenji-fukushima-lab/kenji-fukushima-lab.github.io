@@ -1,279 +1,271 @@
 const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
-const crypto = require("node:crypto");
 
-const backendPath = path.resolve(__dirname, "../../automation/apps-script/publication-access-request/Code.gs");
-const backendSource = fs.readFileSync(backendPath, "utf8");
-const context = { console, Utilities: { formatDate: (date) => date.toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" }) } };
-
-vm.runInNewContext(
-  `${backendSource}
-globalThis.testApi = {
-  requestUsage_,
-  isPlausibleFormTiming_,
-};`,
-  context
-);
-
-const api = context.testApi;
-
-function requestHistory(rows, ranges = []) {
-  return {
-    getLastRow: () => rows.length + 1,
-    getRange(row, col, height, width) {
-      ranges.push([row, col, height, width]);
-      return { getValues: () => rows.slice(row - 2, row - 2 + height).map((entry) => entry.slice(col - 2, col - 2 + width)) };
-    },
-  };
-}
-
-test("requires a plausible browser form completion time", () => {
-  assert.equal(api.isPlausibleFormTiming_(Date.now() - 2_000), true);
-  assert.equal(api.isPlausibleFormTiming_(Date.now()), false);
-  assert.equal(api.isPlausibleFormTiming_(""), false);
-  assert.equal(api.isPlausibleFormTiming_(Date.now() - 3 * 60 * 60 * 1_000), false);
-});
-
-test("does not rate-limit an address when its verification email failed", () => {
-  const rows = [
-    ["2026-07-23", "A", "Lab", "reader@example.org", "hash", "token", "expiry", "", "", "verification_sent"],
-    ["2026-07-23", "A", "Lab", "reader@example.org", "hash", "token", "expiry", "", "", "verification_error"],
-    ["2026-07-23", "B", "Lab", "other@example.org", "hash", "token", "expiry", "", "", "access_sent"],
-    ["2026-07-22", "C", "Lab", "old@example.org", "hash", "token", "expiry", "", "", "access_sent"],
-  ];
-  const sheet = requestHistory(rows);
-
-  const counts = api.requestUsage_(sheet, "2026-07-23", "reader@example.org", new Date());
-  assert.equal(counts.total, 2);
-  assert.equal(counts.forAddress, 1);
-});
-
-test("reserves quota only for active access emails", () => {
-  const now = new Date("2026-07-23T12:00:00Z");
-  const future = new Date("2026-07-23T13:00:00Z");
-  const past = new Date("2026-07-23T11:00:00Z");
-  const rows = [
-    ["2026-07-22", "", "", "reader@example.org", "", "", future, "", "", "verification_sent"],
-    ["2026-07-23", "", "", "reader@example.org", "", "", past, "", "", "verification_sent"],
-    ["2026-07-23", "", "", "reader@example.org", "", "", future, "", "", "sending_access"],
-    ["2026-07-23", "", "", "reader@example.org", "", "", future, "", "", "access_sent"],
-  ];
-  const ranges = [];
-  const counts = api.requestUsage_(requestHistory(rows, ranges), "2026-07-23", "reader@example.org", now);
-  assert.equal(counts.pendingAccessReservations, 2);
-  assert.equal(counts.total, 3);
-  assert.equal(counts.forAddress, 3);
-  assert.deepEqual(ranges, [
-    [2, 2, 4, 1],
-    [2, 8, 4, 1],
-    [2, 5, 4, 7],
-  ]);
-});
-
-test("empty request logs require no range read", () => {
-  const counts = api.requestUsage_({ getLastRow: () => 1 }, "2026-07-23", "reader@example.org", new Date());
-  assert.equal(counts.total + counts.forAddress + counts.pendingAccessReservations, 0);
-});
-
-test("legacy date cells are interpreted in the service timezone", () => {
-  const rows = [[new Date("2026-07-22T16:00:00Z"), "", "", " READER@EXAMPLE.ORG ", "", "", "", "", "", "access_sent"]];
-  const counts = api.requestUsage_(requestHistory(rows), "2026-07-23", "reader@example.org", new Date());
-  assert.equal(counts.total, 1);
-  assert.equal(counts.forAddress, 1);
-});
-
-test("scans date columns and reads details only around records that can affect current limits", () => {
-  const now = new Date("2026-07-23T12:00:00Z");
-  const old = ["2026-04-01", "", "", "reader@example.org", "", "", "2026-04-02T00:00:00Z", "", "", "verification_sent"];
-  const today = ["2026-07-23", "", "", "reader@example.org", "", "", "", "", "", "access_sent"];
-  const rows = [...Array(100).fill(old), today, old, old];
-  const ranges = [];
-  const counts = api.requestUsage_(requestHistory(rows, ranges), "2026-07-23", "reader@example.org", now);
-  assert.equal(counts.total, 1);
-  assert.equal(counts.forAddress, 1);
-  assert.equal(counts.pendingAccessReservations, 0);
-  assert.deepEqual(ranges, [
-    [2, 2, 103, 1],
-    [2, 8, 103, 1],
-    [102, 5, 1, 7],
-  ]);
-});
+const backendSource = fs.readFileSync(path.resolve(__dirname, "../../automation/apps-script/publication-access-request/Code.gs"), "utf8");
+const serviceUrl = "https://script.example.invalid/exec";
+const email = "reader@example.invalid";
+const hash = (text) => crypto.createHash("sha256").update(text).digest("hex");
+const signedBytes = (buffer) => Array.from(new Int8Array(buffer));
 
 function backendHarness() {
-  const rows = [];
-  const mail = { quota: 100, verification: [], access: [], failVerification: false, failAccess: false };
-  let heldLocks = 0;
-  const checkValue = (value) => {
-    assert.ok(typeof value !== "string" || !value.startsWith("="), "Formula-capable writes must never receive public input");
-    return value;
-  };
-  const sheet = {
-    appendRow: (row) => rows.push(Array.from(row, checkValue)),
-    getLastRow: () => rows.length + 1,
-    getRange: (row, column, height = 1, width = 1) => {
-      const values = () => rows.slice(row - 2, row - 2 + height).map((entry) => entry.slice(column - 1, column - 1 + width));
-      return {
-        getValues: values,
-        getDisplayValues: () => values().map((entry) => entry.map(String)),
-        setValue: (value) => {
-          rows[row - 2][column - 1] = checkValue(value);
-        },
-        setValues: (matrix) =>
-          matrix.forEach((entry, i) =>
-            entry.forEach((value, j) => {
-              rows[row - 2 + i][column - 1 + j] = checkValue(value);
-            })
-          ),
-        setRichTextValues: (matrix) =>
-          matrix.forEach((entry, i) =>
-            entry.forEach((value, j) => {
-              rows[row - 2 + i][column - 1 + j] = value.text;
-            })
-          ),
-        createTextFinder: (text) => ({
-          matchEntireCell: () => ({
-            findNext: () => {
-              const index = rows.findIndex((entry) => entry[column - 1] === text);
-              return index < 0 ? null : { getRow: () => index + 2 };
-            },
-          }),
-        }),
-      };
+  let now = Date.parse("2026-07-23T14:55:00Z"); // 23:55 in Japan
+  let locked = false;
+  const errors = [];
+  const mail = { quota: 100, sent: [], fail: false };
+  const state = { DOWNLOAD_PASSWORD: "private<&>", REQUEST_SPREADSHEET_ID: "legacy" };
+  const writes = [];
+  const properties = {
+    getProperty: (name) => state[name] ?? null,
+    setProperties(values) {
+      assert.ok(locked);
+      writes.push(JSON.stringify(values));
+      for (const [name, value] of Object.entries(values)) {
+        assert.ok(Buffer.byteLength(value) < 9 * 1024);
+        state[name] = value;
+      }
+    },
+    setProperty: (name, value) => properties.setProperties({ [name]: value }),
+    deleteProperty(name) {
+      assert.ok(locked);
+      delete state[name];
     },
   };
   const sandbox = {
-    console: { error() {} },
-    Date,
-    MailApp: { getRemainingDailyQuota: () => mail.quota },
+    console: { error: (...args) => errors.push(args.map(String).join(" ")) },
+    Date: class extends Date {
+      constructor() {
+        super(now);
+      }
+      static now() {
+        return now;
+      }
+    },
+    PropertiesService: { getScriptProperties: () => properties },
     LockService: {
       getScriptLock: () => ({
-        waitLock: () => {
-          heldLocks += 1;
+        waitLock() {
+          assert.ok(!locked);
+          locked = true;
         },
-        releaseLock: () => {
-          heldLocks -= 1;
+        releaseLock() {
+          assert.ok(locked);
+          locked = false;
         },
       }),
     },
-    SpreadsheetApp: { newRichTextValue: () => ({ setText: (text) => ({ build: () => ({ text }) }) }) },
+    Utilities: {
+      Charset: { UTF_8: "utf8" },
+      DigestAlgorithm: { SHA_256: "sha256" },
+      computeDigest: (algo, text, charset) => signedBytes(crypto.createHash(algo).update(text, charset).digest()),
+      computeHmacSha256Signature: (text, key, charset) => signedBytes(crypto.createHmac("sha256", key).update(text, charset).digest()),
+      getUuid: crypto.randomUUID,
+      formatDate: (date, timeZone) => date.toLocaleDateString("sv-SE", { timeZone }),
+    },
+    ScriptApp: {
+      getService: () => ({ getUrl: () => serviceUrl }),
+    },
+    MailApp: {
+      getRemainingDailyQuota: () => mail.quota,
+      sendEmail(message) {
+        assert.ok(locked);
+        if (mail.fail) throw new Error("Error sending to " + message.to);
+        mail.sent.push(message);
+        mail.quota -= 1;
+      },
+    },
+    HtmlService: { createHtmlOutput: (html) => ({ setTitle: () => ({ addMetaTag: () => html }) }) },
   };
   vm.runInNewContext(backendSource, sandbox);
-  sandbox.getRequestSheet_ = () => sheet;
-  sandbox.formatRequestDate_ = () => "2026-08-31";
-  sandbox.sha256_ = (value) => crypto.createHash("sha256").update(value).digest("hex");
-  sandbox.createToken_ = () => "test-verification-token";
-  sandbox.renderPage_ = (title) => title;
-  sandbox.sendVerificationEmail_ = (request) => {
-    if (mail.failVerification) throw new Error("Mocked delivery failure");
-    mail.verification.push(request.email);
+  sandbox.setup();
+  return {
+    state,
+    mail,
+    errors,
+    writes,
+    setup: sandbox.setup,
+    advance: (minutes) => (now += minutes * 60000),
+    cleanup: sandbox.cleanupPublicationAccess,
+    locked: () => locked,
+    tokens: () => JSON.parse(state.ACCESS_TOKENS || "{}"),
+    codes: () => JSON.parse(state.ACCESS_DAILY || "{}").codes || [],
+    submit: (fields = {}) => sandbox.doPost({ parameter: { email, consent: "yes", form_started_at: String(now - 2000), ...fields } }),
+    token: (index = 0) => mail.sent[index].body.match(/\?token=([0-9a-f]{64})/)[1],
+    open: (token) => sandbox.doGet({ parameter: { token } }),
+    redeem: (token) => sandbox.doPost({ parameter: { redeem_token: token } }),
   };
-  sandbox.sendAccessEmail_ = (request) => {
-    if (mail.failAccess) throw new Error("Mocked delivery failure");
-    mail.access.push(request.email);
-  };
-  const submit = (overrides = {}) =>
-    sandbox.doPost({
-      parameter: {
-        name: "福島 健児",
-        affiliation: "国立遺伝学研究所",
-        email: "reader@example.invalid",
-        consent: "yes",
-        form_started_at: String(Date.now() - 2000),
-        ...overrides,
-      },
-    });
-  const verify = (token = "test-verification-token") => sandbox.doGet({ parameter: { token } });
-  return { rows, mail, submit, verify, heldLocks: () => heldLocks };
 }
 
-test("public input is stored as literal text and normal names round-trip", () => {
-  for (const fields of [
-    { name: "=1+1", affiliation: "=SUM(1,2)", email: "=reader@example.invalid" },
-    { name: "福島 健児", affiliation: "国立遺伝学研究所", email: "reader@example.invalid" },
-    { name: "'=literal", affiliation: "+123", email: "reader@example.invalid" },
-  ]) {
-    const backend = backendHarness();
-    assert.equal(backend.submit(fields), "Please check your email");
-    assert.deepEqual(backend.rows[0].slice(2, 5), [fields.name, fields.affiliation, fields.email]);
-    assert.equal(backend.rows[0][10], "verification_sent");
-    assert.equal(backend.heldLocks(), 0);
-    assert.equal(backend.verify(), "Email address verified");
-    assert.deepEqual(backend.mail.access, [fields.email]);
+test("setup preserves existing private settings without trigger management permissions", () => {
+  const app = backendHarness();
+  const key = app.state.ACCESS_HMAC_KEY;
+  assert.ok(key);
+  app.setup();
+  assert.equal(typeof app.cleanup, "function");
+  assert.equal(app.state.ACCESS_HMAC_KEY, key);
+  assert.equal(app.state.REQUEST_SPREADSHEET_ID, "legacy");
+  assert.equal(app.state.DOWNLOAD_PASSWORD, "private<&>");
+  delete app.state.ACCESS_HMAC_KEY;
+  assert.match(app.submit(), /could not be processed/);
+  assert.equal(app.mail.sent.length, 0);
+});
+
+test("only the mail recipient sees the address, even for submissions from a cached old form", () => {
+  const app = backendHarness();
+  const response = app.submit({ email: " READER@EXAMPLE.INVALID ", name: "Legacy name", affiliation: "Legacy affiliation" });
+  assert.match(response, /Please check your email/);
+  const message = app.mail.sent[0];
+  assert.equal(message.to, email);
+  assert.ok(message.body.includes(serviceUrl + "?token=" + app.token()));
+  assert.match(message.body, /24時間/);
+  const code = crypto
+    .createHmac("sha256", app.state.ACCESS_HMAC_KEY)
+    .update("2026-07-23\n" + email)
+    .digest("hex");
+  assert.deepEqual(app.codes(), [code]);
+  assert.deepEqual(Object.keys(app.tokens()), [hash(app.token())]);
+  const stored = JSON.stringify([app.writes, app.errors, response]);
+  for (const sensitive of [email, hash(email), app.token(), "Legacy name", "Legacy affiliation", "private<&>"]) {
+    assert.ok(!stored.includes(sensitive));
   }
+  assert.doesNotMatch(message.body, /Legacy|private|reader@/);
+  assert.equal(app.locked(), false);
 });
 
-test("verification is single-use and does not resend access mail", () => {
-  const backend = backendHarness();
-  backend.submit();
-  backend.verify();
-  assert.equal(backend.verify(), "Email address already verified");
-  assert.equal(backend.mail.access.length, 1);
-  assert.equal(backend.rows[0][10], "access_sent");
+test("GET previews are safe, POST reveals the escaped password once and sends no second email", () => {
+  const app = backendHarness();
+  app.mail.quota = 1;
+  app.submit();
+  const token = app.token();
+  const form = app.open(token);
+  assert.equal(app.open(token), form);
+  assert.match(form, /<form method="post" target="_top"/);
+  assert.ok(form.includes('action="' + serviceUrl + '"'));
+  assert.ok(form.includes('name="redeem_token" value="' + token + '"'));
+  assert.doesNotMatch(form, /private|researchmap/);
+  const page = app.redeem(token);
+  assert.match(page, /private&lt;&amp;&gt;/);
+  assert.match(page, /https:\/\/researchmap.jp\//);
+  assert.ok(!page.includes(token));
+  assert.deepEqual(app.tokens(), {});
+  assert.match(app.redeem(token), /link unavailable/);
+  assert.match(app.open(token), /link unavailable/);
+  app.mail.quota = 50;
+  app.submit();
+  assert.equal(app.mail.sent.length, 1);
+  assert.equal(app.locked(), false);
 });
 
-test("invalid or expired tokens do not send access information", () => {
-  const backend = backendHarness();
-  backend.submit();
-  assert.equal(backend.verify("wrong-token"), "Verification link unavailable");
-  backend.rows[0][7] = new Date(Date.now() - 1000);
-  assert.equal(backend.verify(), "Verification link unavailable");
-  assert.equal(backend.mail.access.length, 0);
-  assert.equal(backend.heldLocks(), 0);
+test("unknown, malformed and expired links cannot reveal a password even when cleanup is delayed", () => {
+  const app = backendHarness();
+  app.submit();
+  for (const token of ['"><script>', "a".repeat(64), ""]) {
+    assert.doesNotMatch(app.open(token), /private|<script>|redeem_token/);
+    assert.match(app.redeem(token), /link unavailable/);
+  }
+  app.advance(24 * 60 - 1);
+  assert.match(app.open(app.token()), /Show password/);
+  app.advance(1);
+  assert.match(app.redeem(app.token()), /link unavailable/);
+  assert.match(app.open(app.token()), /link unavailable/);
+  app.cleanup();
+  assert.deepEqual(app.tokens(), {});
+  assert.ok(!app.state.ACCESS_DAILY);
+  assert.equal(app.locked(), false);
 });
 
-test("mail failures release reservations and allow safe retries", () => {
-  const backend = backendHarness();
-  backend.mail.failVerification = true;
-  assert.equal(backend.submit(), "Request could not be processed");
-  assert.equal(backend.rows[0][10], "verification_error");
-  assert.equal(backend.heldLocks(), 0);
-
-  const access = backendHarness();
-  access.submit();
-  access.mail.failAccess = true;
-  assert.equal(access.verify(), "Email could not be sent");
-  assert.equal(access.rows[0][10], "verification_sent");
-  access.mail.failAccess = false;
-  assert.equal(access.verify(), "Email address verified");
-  assert.equal(access.mail.access.length, 1);
+test("the daily limit resets at midnight JST independently of token lifetime", () => {
+  const app = backendHarness();
+  app.submit();
+  const code = app.codes()[0];
+  app.submit({ email: " READER@EXAMPLE.INVALID " });
+  assert.equal(app.mail.sent.length, 1);
+  app.advance(5);
+  app.cleanup();
+  assert.ok(!app.state.ACCESS_DAILY);
+  app.submit();
+  assert.notEqual(app.codes()[0], code);
+  assert.equal(app.mail.sent.length, 2);
+  app.advance(24 * 60 - 5);
+  app.cleanup();
+  assert.deepEqual(Object.keys(app.tokens()), [hash(app.token(1))]);
+  assert.match(app.redeem(app.token(1)), /private&lt;/);
+  assert.equal(app.state.REQUEST_SPREADSHEET_ID, "legacy");
 });
 
-test("exhausted mail quota never creates a pending request", () => {
-  const backend = backendHarness();
-  backend.mail.quota = 1;
-  backend.submit();
-  assert.equal(backend.rows.length, 0);
-  assert.equal(backend.mail.verification.length, 0);
-  assert.equal(backend.heldLocks(), 0);
+test("two full JST days of active tokens fit in storage and later submissions drop expired tokens", () => {
+  const app = backendHarness();
+  for (let day = 0; day < 2; day++) {
+    for (let i = 0; i < 46; i++) app.submit({ email: "visitor" + i + "@example.invalid" });
+    assert.equal(app.mail.sent.length, (day + 1) * 45);
+    assert.equal(app.codes().length, 45);
+    app.advance(5);
+  }
+  assert.equal(Object.keys(app.tokens()).length, 90);
+  app.advance(24 * 60 - 5);
+  app.submit();
+  assert.equal(Object.keys(app.tokens()).length, 1);
+  assert.equal(app.locked(), false);
 });
 
-test("daily address limits and pending mail reservations share the locked snapshot", () => {
-  const backend = backendHarness();
-  backend.mail.quota = 2;
-  backend.submit();
-  backend.submit();
-  backend.submit({ email: "another@example.invalid" });
-  assert.equal(backend.rows.length, 1);
-  assert.equal(backend.mail.verification.length, 1);
-  backend.mail.quota = 3;
-  backend.submit({ email: "another@example.invalid" });
-  assert.equal(backend.rows.length, 2);
-  assert.equal(backend.mail.verification.length, 2);
-  assert.equal(backend.heldLocks(), 0);
+test("send failures release the reservation and redact recipient details from errors", () => {
+  const app = backendHarness();
+  app.submit({ email: "other@example.invalid" });
+  const tokens = app.tokens();
+  const codes = app.codes();
+  app.mail.fail = true;
+  const response = app.submit();
+  assert.match(response, /could not be processed/);
+  assert.ok(!JSON.stringify([response, app.errors, app.writes]).includes(email));
+  assert.deepEqual(app.tokens(), tokens);
+  assert.deepEqual(app.codes(), codes);
+  assert.equal(app.locked(), false);
+  app.mail.fail = false;
+  app.submit();
+  assert.equal(app.mail.sent.length, 2);
 });
 
-test("status exposes only the source revision and never opens the private log or sends mail", () => {
-  const statusContext = {
+test("a temporarily unavailable password does not consume a valid token", () => {
+  const app = backendHarness();
+  app.submit();
+  delete app.state.DOWNLOAD_PASSWORD;
+  assert.match(app.redeem(app.token()), /could not be processed/);
+  app.state.DOWNLOAD_PASSWORD = "restored";
+  assert.match(app.redeem(app.token()), /restored/);
+});
+
+test("consent, single recipient, timing, honeypot and quota are checked before issuing a token", () => {
+  const app = backendHarness();
+  for (const fields of [{ consent: "" }, { email: "invalid" }, { email: "a,b@example.invalid" }, { email: "x".repeat(250) + "@a.test" }]) {
+    assert.match(app.submit(fields), /could not be processed/);
+  }
+  for (const fields of [
+    { website: "spam" },
+    { form_started_at: "" },
+    { form_started_at: Date.parse("2026-07-23T14:55:00Z") },
+    { form_started_at: 1 },
+  ]) {
+    assert.match(app.submit(fields), /Please check your email/);
+  }
+  app.mail.quota = 0;
+  app.submit();
+  assert.equal(app.mail.sent.length, 0);
+  assert.ok(!app.state.ACCESS_DAILY && !app.state.ACCESS_TOKENS);
+  assert.equal(app.locked(), false);
+});
+
+test("status exposes only the source revision without storage or mail access", () => {
+  const sandbox = {
     ContentService: {
       MimeType: { JSON: "json" },
       createTextOutput: (body) => ({ setMimeType: () => JSON.parse(body) }),
     },
   };
-  vm.runInNewContext(backendSource, statusContext);
-  const status = statusContext.doGet({ parameter: { status: "1" } });
+  vm.runInNewContext(backendSource, sandbox);
+  const status = sandbox.doGet({ parameter: { status: "1" } });
   assert.equal(status.service, "kflab-publication-access");
   assert.match(status.source_revision, /^[a-f0-9]{64}$/);
   assert.deepEqual(Object.keys(status).sort(), ["service", "source_revision"]);
