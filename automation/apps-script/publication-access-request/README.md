@@ -1,121 +1,108 @@
-# KFLAB Publication Access Request
+# KFLAB publication access
 
-This directory contains the Google Apps Script backend source for the lab's
-publication-access form. It is deployed separately from the website.
+[Code.gs](Code.gs) is the Google Apps Script web app for password-protected
+researchmap PDFs. It is deployed separately from the Jekyll site. Public full
+text and preprints link directly from the bibliography.
 
-## Source behavior and deployment status
+## Request flow and retention
 
-The repository implementation:
+- The form asks for one email address and agreement to the sharing conditions.
+  Older forms may still submit names or affiliations. The handler ignores them.
+  The address is used in memory to check the daily limit and send one bilingual
+  verification email. The app stores no plaintext address or applicant list,
+  opens no spreadsheet and logs no submitted values or mail exceptions.
+  Email delivery still involves Google and the recipient's mail provider.
+- The emailed link opens a confirmation page. A GET cannot reveal the password
+  or consume a link, including when a mail scanner opens it. The confirmation
+  button posts the token. Under a script lock, the server verifies expiry and
+  removes the token before returning the researchmap URL and shared password.
+  The 24-hour lifetime and single use apply to the link. The existing download
+  password remains shared. Never put it in the site, links, or email.
+- `ACCESS_DAILY` contains only the Japan calendar date and HMAC-SHA256 codes
+  derived from the date and normalized address with the private
+  `ACCESS_HMAC_KEY`. Treat the codes as sensitive. One request per address and
+  45 total are allowed per Japan day, subject to mail quota. A failed send
+  releases the reservation. Duplicate and quota responses look like acceptance.
+- `ACCESS_TOKENS` maps SHA-256 digests of random tokens to expiry times.
+  It contains no email identifiers. With the current cap and lifetime there
+  can be at most 90 active links across two dates. Check the
+  [property size limit](https://developers.google.com/apps-script/guides/services/quotas)
+  before increasing either setting.
+- Midnight JST invalidates the previous day's codes. Tokens expire exactly
+  24 hours after issue, independently of midnight. The next successful request
+  prunes old state. An [hourly trigger](https://developers.google.com/apps-script/guides/triggers/installable)
+  also removes stale data without traffic. Physical deletion can lag expiry.
+  Monitor trigger failures in the deploying account and restore a missing
+  trigger in the editor. No long-term usage statistics are retained.
 
-1. Accepts a visitor's name, affiliation, and email address.
-2. Limits requests to one per address per Japan-calendar day, with a configured
-   total cap of 45 requests per day and additional mail-quota checks.
-3. Emails a verification link valid for 24 hours.
-4. Sends the researchmap URL and shared download password after verification.
-5. Records request state in a private Google Sheet; the source does not
-   automatically delete old records.
+## Updating the existing service
 
-Name, affiliation, and email values are written using `Range.setRichTextValues`,
-so spreadsheet-like input remains literal text. The formula-capable `appendRow`
-call receives server-generated metadata and empty placeholders. A text-write or
-verification-mail failure records `verification_error` and releases the
-reservation. Existing records are not rewritten. Outgoing messages do not set
-`Reply-To`.
+**Deploy the backend first.** The old service rejects email-only requests.
+The website uses [the existing endpoint](../../../_data/publication_access.yml).
+Keep the project, deployment ID, `/exec` URL, execute-as account, public access
+settings and private script properties. Do not create a replacement project.
 
-The request handler scans the request-date and token-expiry columns, then reads
-details between the first and last rows that can affect the current limits.
-The script lock covers all reads. This works with older and reordered records
-and retains the existing rate limits, mail quotas, and sheet layout.
+1. Confirm the project and deployment IDs below with the deploying account.
+   For the first switch from the spreadsheet service, let outstanding links
+   finish under the old handler. If necessary, temporarily pause new POSTs on
+   that service while leaving verification GETs available for 24 hours from
+   the last accepted request. This avoids importing old records. The new
+   service cannot redeem spreadsheet tokens or count old requests.
+2. Replace the source with the reviewed [Code.gs](Code.gs) and compare
+   [appsscript.json](appsscript.json). Preserve `DOWNLOAD_PASSWORD` and
+   `REQUEST_SPREADSHEET_ID`. Run `setup()` once as the deploying account to
+   initialize the HMAC key. Setup does not read the old log. Without the key,
+   new requests fail closed. In **Triggers**, ensure there is one trigger for
+   `cleanupPublicationAccess` on **Head → Time-driven → Hour timer → Every hour**.
+   Manage the trigger in the editor so the script needs no permission to manage
+   triggers. Run the cleanup function once to check for errors.
+3. Choose **Deploy → Manage deployments → Edit → New version → Deploy** for the
+   existing deployment. Run the read-only verification below. Record the Git
+   SHA, Apps Script version, deployment ID and verification date when successful.
+4. Publish the matching English/Japanese site through the checked workflow.
+   Cached forms can still submit extra fields. Avoid rolling back to a
+   spreadsheet-writing handler while the new form is active.
+5. Review the historical spreadsheet separately with its owner. Confirm any
+   retention obligations and obtain authorization before deleting records.
+   The web app leaves that data and its permissions unchanged. Check associated
+   copies and version history when planning disposal. Never copy private values
+   into Git, issues, screenshots or CI artifacts.
 
-**Last verified deployment (2026-10-15).** The existing project was updated
-from version 5 to version 6. The read-only status matched the source digest
-below. The repository includes a newer request-history read path. Deploy that
-source separately to activate it.
+## Validation
 
-- Reviewed backend Git SHA: `0d1c0e7ab87967e2192368497acf3f10d18b39ed`
-- Apps Script project: `1MPNDZ_b_ooWvRGRpNxYrtdlTSb-_1GrZERJwyhKz1p-OuzVLc6zyEs4B`
-- Apps Script version: `6` (2026-10-15, Asia/Tokyo)
-- Deployment ID: `AKfycbzZgmU-msHncbv54IT0B034oEoUJYVUTbhrT2I8guNRq1VUf_pVKedw-AzzCRc25r03`
-- Verified source digest: `4be0ed6f62705a6800613d21646effca7d09473136985839291b103bbc39a6e7`
-
-The endpoint, deploying account, public access settings, script properties, and
-private request log were preserved. Verification used `--verify`; it did not
-submit a public form, send email, or read request-log rows. Email delivery and log
-writes are covered by local tests, not a live delivery test.
-
-The source now supports a read-only `?status=1` response containing only its
-service name and source digest. It never opens the request log or sends mail.
-After changing Code.gs or appsscript.json, stamp the reviewed source:
+Run these commands at the repository root. Stamp only after reviewing changes
+to Code.gs or the manifest. Local Node tests use synthetic addresses, a fake
+clock and mocked Google services. They exercise one-time display, cleanup,
+quota, redaction and retries without sending email.
 
 ```bash
 python3 .github/scripts/publication_access_release.py --stamp
+npm run test:unit:js
+python3 .github/scripts/publication_access_release.py
 ```
 
-After updating the **existing** deployment as described below, verify it:
+After deploying, compare the reviewed digest with the live service.
 
 ```bash
 python3 .github/scripts/publication_access_release.py --verify
 ```
 
-This compares the live digest with both repository source files. Record the Git
-SHA, Apps Script version, deployment ID, and verification date when successful.
-An old deployment without this status response fails verification explicitly.
+The `?status=1` response contains only the service name and source digest.
+It does not verify trigger installation, mail delivery or password display.
+Do not submit the public form for testing. Use an isolated project and
+authorized test recipients for any explicitly requested delivery test.
 
-The website's configured endpoint is the `web_app_url` in
-[\_data/publication_access.yml](../../../_data/publication_access.yml).
-Use that deployment ID to identify the existing Apps Script project; a similarly
-named project or the GitHub source alone does not establish which code is live.
+## Last verified deployment
 
-## Updating the existing service
+**2026-12-16, 19:38 JST.** The existing deployment was updated from version
+6 to 7. The execution list showed no POSTs within the previous 24 hours.
+The saved source matched the reviewed code, and the public status digest
+passed `--verify`. Setup and a manual cleanup both succeeded. The deploying
+account registered one hourly cleanup trigger through the editor. No live
+form submission, mail delivery test or inspection of request rows was performed.
 
-1. Open the Apps Script project that owns the configured deployment, using an
-   account authorized to edit it. Confirm its deployment ID before changing code.
-2. Preserve the existing `DOWNLOAD_PASSWORD` and `REQUEST_SPREADSHEET_ID` script
-   properties, request log, execute-as account, and access settings.
-3. Replace [Code.gs](Code.gs) with the reviewed source and compare project
-   settings with [appsscript.json](appsscript.json).
-4. Choose **Deploy → Manage deployments → Edit → New version → Deploy** for the
-   existing deployment. Keep its ID and `/exec` URL.
-5. Run the read-only revision verification above and record the Git SHA, Apps
-   Script version, deployment ID, and verification date. This verifies source
-   identity, not email delivery or log writes.
-
-Do not create a replacement project or spreadsheet just because the existing
-one is inaccessible. Obtain the production editor URL/access from its owner.
-Do not send test requests through the public form or copy private log values
-into Git, issues, screenshots, or CI artifacts.
-
-## Initial setup for a new service
-
-Only use this procedure when intentionally creating a new service, not when
-updating the existing deployment. The intended service account is
-`kflab52@gmail.com`; verify ownership and deployment access before setup.
-
-1. Create the project in the intended account and add `Code.gs` and manifest settings.
-2. Set the private `DOWNLOAD_PASSWORD` script property.
-3. Run `setup()` and authorize the required access. With no
-   `REQUEST_SPREADSHEET_ID`, it creates a private spreadsheet titled
-   `KFLAB Publication Access Requests` and stores its ID. With an existing ID,
-   it opens that spreadsheet instead; confirm the property before running it.
-4. Deploy a web app executing as the deploying account, with access for anyone.
-5. Update `web_app_url` in the website data file and validate/deploy the website.
-
-`setup()` returns the spreadsheet URL. To locate an existing log, use the
-`REQUEST_SPREADSHEET_ID` property in the correct project rather than guessing
-from a Drive filename. Never commit the password or private log contents.
-
-## Validation
-
-Local Node tests exercise literal writes, verification, expiry, quotas, and
-mail failures without sending real email:
-
-```bash
-npm run test:unit:js
-```
-
-Run this from the repository root after `npm ci`. Before an Apps Script release,
-a disposable test project/spreadsheet can check that names such as `=1+1` have
-empty `getFormulas()` results and unchanged displayed text. Use test recipients
-only when a delivery test is explicitly intended and authorized. The literal-text
-API is documented in the
-[Apps Script Range reference](https://developers.google.com/apps-script/reference/spreadsheet/range#setrichtextvaluesvalues).
+- Reviewed backend Git SHA: `61901b4d3286ed9e6dc5d05c16fd6ae2ea4549ab`
+- Apps Script project: `1MPNDZ_b_ooWvRGRpNxYrtdlTSb-_1GrZERJwyhKz1p-OuzVLc6zyEs4B`
+- Apps Script version: `7` (2026-12-16, Asia/Tokyo)
+- Deployment ID: `AKfycbzZgmU-msHncbv54IT0B034oEoUJYVUTbhrT2I8guNRq1VUf_pVKedw-AzzCRc25r03`
+- Verified source digest: `19168eaf087d5cd12dc779b1af7e62ef096ec750316be0107819066bd08e4fd3`

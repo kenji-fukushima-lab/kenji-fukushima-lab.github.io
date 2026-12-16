@@ -1,54 +1,58 @@
 const { test, expect } = require("@playwright/test");
 
-test.describe("publication access request", () => {
-  test("opens an accessible form on the English publications page", async ({ page }) => {
-    await page.goto("/publications/");
+const endpoint = "https://script.google.com/macros/s/AKfycbzZgmU-msHncbv54IT0B034oEoUJYVUTbhrT2I8guNRq1VUf_pVKedw-AzzCRc25r03/exec";
 
-    await expect(page.getByRole("heading", { name: "Request access to publication files" })).toBeVisible();
-    const accessDescription = page.locator(".publication-access-copy p").filter({ hasText: "We archive password-protected PDF copies" });
-    await expect(accessDescription).toContainText("We archive password-protected PDF copies of our publications on researchmap.");
-    await expect(accessDescription).toContainText(
-      "Those wishing to access these files are asked to complete the form and verify their email address."
-    );
-    await expect(page.getByRole("link", { name: "researchmap", exact: true })).toHaveAttribute(
+for (const language of ["en", "ja"]) {
+  const ja = language === "ja";
+  test("offers public links and an email-only request in " + language, async ({ page }) => {
+    if (ja) await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(ja ? "/ja/publications/" : "/publications/");
+
+    await expect(page.getByRole("heading", { name: ja ? "論文の入手方法" : "How to access our publications" })).toBeVisible();
+    const description = page.locator(".publication-access-copy");
+    await expect(description).toContainText(ja ? "申請なしで読めます" : "without applying");
+    await expect(description).toContainText(ja ? "パスワード付きPDF" : "password-protected PDFs");
+    await expect(description.getByRole("link", { name: "researchmap" })).toHaveAttribute(
       "href",
-      "https://researchmap.jp/kenji_fukushima/published_papers?lang=en&limit=100"
+      "https://researchmap.jp/kenji_fukushima/published_papers?lang=" + language + "&limit=100"
     );
-    await page.getByRole("button", { name: "Request access", exact: true }).click();
+    const publicText = page.locator('a[href^="https://pmc.ncbi.nlm.nih.gov/articles/"]').first();
+    await expect(publicText).toBeVisible();
+    await expect(publicText).toHaveText(ja ? "無料全文" : "Free full text");
+    await expect(page.getByRole("button", { name: "PREPRINT", exact: true }).first()).toBeVisible();
 
-    const dialog = page.getByRole("dialog", { name: "Request publication access" });
-    await expect(dialog).toBeVisible();
-    await expect(dialog.getByLabel("Full name")).toBeFocused();
-    await expect(dialog.getByLabel("Affiliation", { exact: true })).toBeVisible();
-    await expect(dialog.getByLabel("Email address", { exact: true })).toHaveAttribute("type", "email");
-    await expect(dialog.getByText(/not to redistribute the publication files or share the download password/)).toBeVisible();
-    await expect(dialog).not.toContainText("365");
+    const open = page.getByRole("button", { name: ja ? "アクセスを申請" : "Request access", exact: true });
+    await open.click();
+    const dialog = page.getByRole("dialog", { name: ja ? "論文PDFの閲覧申請" : "Request publication access" });
+    const email = dialog.getByRole("textbox", { name: ja ? "メールアドレス" : "Email address" });
+    await expect(email).toBeFocused();
+    await expect(email).toHaveAttribute("type", "email");
+    await expect(email).toHaveAccessibleDescription(ja ? /申請履歴には保存しません/ : /do not store your address in a request log/);
+    await expect(dialog.locator('input[name="name"], input[name="affiliation"]')).toHaveCount(0);
+    await expect(dialog).toContainText(ja ? "24時間以内" : "within 24 hours");
+    await expect(dialog).toContainText(ja ? "1回限り" : "only once");
+    const consent = dialog.getByRole("checkbox");
+    await expect(consent).toHaveAccessibleName(ja ? /再配布せず/ : /not to redistribute/);
+    const form = dialog.locator("form");
+    await expect(form).toHaveAttribute("action", endpoint);
+    await expect(form).toHaveAttribute("method", "post");
     await expect(dialog.locator('input[name="form_started_at"]')).not.toHaveValue("");
-    await expect(dialog.locator("form")).toHaveAttribute(
-      "action",
-      "https://script.google.com/macros/s/AKfycbzZgmU-msHncbv54IT0B034oEoUJYVUTbhrT2I8guNRq1VUf_pVKedw-AzzCRc25r03/exec"
-    );
-
-    await dialog.getByRole("button", { name: "Cancel" }).click();
-    await expect(dialog).not.toBeVisible();
-  });
-
-  test("shows the Japanese request copy on the Japanese publications page", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/ja/publications/");
-
-    await expect(page.getByRole("heading", { name: "論文PDFの閲覧申請" })).toBeVisible();
-    await expect(page.getByText(/researchmapに論文のパスワード付きPDFコピーをアーカイブしています/)).toBeVisible();
-    await expect(page.getByText(/これらのファイルへのアクセスを希望する方は、フォームから申請してください/)).toBeVisible();
-    await expect(page.getByRole("link", { name: "researchmap", exact: true })).toHaveAttribute(
-      "href",
-      "https://researchmap.jp/kenji_fukushima/published_papers?lang=ja&limit=100"
-    );
-    await page.getByRole("button", { name: "アクセスを申請" }).click();
-    await expect(page.getByRole("dialog", { name: "論文PDFの閲覧申請" })).toBeVisible();
-    await expect(page.getByText(/論文ファイルを再配布せず、ダウンロードパスワードを他者と共有しない/)).toBeVisible();
-    await expect(page.getByRole("button", { name: "確認メールを送信" })).toBeVisible();
-    await expect(page.getByRole("dialog")).not.toContainText("365");
+    await expect(dialog.getByRole("button", { name: ja ? "確認メールを送信" : "Send verification email" })).toBeVisible();
+    await email.fill("reader@example.invalid");
+    expect(await form.evaluate((element) => element.checkValidity())).toBe(false);
+    await consent.check();
+    // Inspect the form locally without sending data to Apps Script.
+    expect(await form.evaluate((element) => Object.fromEntries(new FormData(element)))).toEqual({
+      form_started_at: expect.stringMatching(/^\d+$/),
+      website: "",
+      email: "reader@example.invalid",
+      consent: "yes",
+    });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await dialog.getByRole("button", { name: ja ? "キャンセル" : "Cancel" }).click();
+    await expect(dialog).not.toBeVisible();
+    await open.click();
+    await expect(email).toHaveValue("");
+    await expect(consent).not.toBeChecked();
   });
-});
+}

@@ -125,6 +125,9 @@ and supported buttons are defined in [\_layouts/bib.liquid](_layouts/bib.liquid)
   `assets/pdf/`; a full URL links to that remote file. Only upload material that
   may be redistributed publicly. Restricted access uses the separate
   [publication-access service](automation/apps-script/publication-access-request/README.md).
+- Use `preprint` for a public preprint and `html` for a verified PubMed Central
+  article URL. Check the PMID and DOI before adding a “Free full text” link.
+  These links work without an access request.
 - `abbr` metadata comes from [\_data/venues.yml](_data/venues.yml).
 - `cofirst_authors` and `corresponding_authors` use names such as
   `Family, Given and Family, Given`; keep names consistent with the author list.
