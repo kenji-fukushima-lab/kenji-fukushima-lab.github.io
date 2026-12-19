@@ -57,9 +57,9 @@ Use the matching skill in `.agents/skills/` for the work in scope.
 
 ## Start here
 
-- Read [CONTRIBUTING.md](CONTRIBUTING.md), then the relevant section of
-  [INSTALL.md](INSTALL.md) for setup and [docs/WORKFLOWS.md](docs/WORKFLOWS.md#local-development)
-  for checks. All documented commands run from the repository root.
+- Use [CONTRIBUTING.md](CONTRIBUTING.md) for contributions, [INSTALL.md](INSTALL.md)
+  for setup and [WORKFLOWS](docs/WORKFLOWS.md#local-development) for checks.
+  Run commands from the repository root.
 - This is a bilingual Jekyll website, not a scientific analysis pipeline.
   [CUSTOMIZE.md](CUSTOMIZE.md) maps content and its conventions. Rendering starts
   in `_layouts/` and `_includes/`; `_plugins/` owns build-time behavior;
@@ -83,11 +83,8 @@ Use the matching skill in `.agents/skills/` for the work in scope.
 - `npm run build` produces production `_site`; `npm run test:ui` and
   `npm run test:lighthouse` consume it. Use the documented isolated-build recipe
   when a development watcher or existing output must be preserved.
-- Monitor remote CI every 300 seconds by default, or every 600 seconds for
-  long-running builds and test suites. Use one watcher per run and avoid duplicate
-  status queries while it is active. Temporarily shorten the interval only during
-  active failure diagnosis, then restore the normal cadence. See
-  [Monitoring remote CI](docs/WORKFLOWS.md#monitoring-remote-ci).
+- For remote CI use one watcher and follow the
+  [monitoring intervals](docs/WORKFLOWS.md#monitoring-remote-ci).
 
 ## Preserve site contracts
 
