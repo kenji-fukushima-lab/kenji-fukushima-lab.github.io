@@ -9,6 +9,17 @@ import re
 from urllib.parse import urlsplit
 
 
+def is_http_error(status):
+    code = status.get('code')
+    if code is not None:
+        return re.fullmatch(r'[45][0-9]{2}', str(code)) is not None
+    # A port, path segment or elapsed time can also be a three-digit number.
+    return re.search(
+        r'(?:^\s*\[?|\b(?:HTTP(?:/[0-9.]+)?|status(?: code)?)[:\s]+)[45][0-9]{2}\b',
+        status.get('text', ''), re.IGNORECASE,
+    ) is not None
+
+
 def summarize(report, previous, now):
     failures = {}
     for kind, key in [('error', 'error_map'), ('timeout', 'timeout_map')]:
@@ -21,8 +32,7 @@ def summarize(report, previous, now):
                 item['sources'].add(source)
                 status = entry.get('status', {})
                 item['statuses'].add(status.get('text', 'Unknown error'))
-                code = status.get('code')
-                if kind != 'timeout' and (code or re.search(r'\b[45]\d\d\b', status.get('text', ''))):
+                if kind != 'timeout' and is_http_error(status):
                     item['category'] = 'http_error'
     history = {}
     for url, item in sorted(failures.items()):
@@ -34,17 +44,33 @@ def summarize(report, previous, now):
     return history
 
 
+def domain_label(url):
+    try:
+        return urlsplit(url).hostname or '(no domain)'
+    except ValueError:
+        # A malformed URL must not prevent reporting the other failures.
+        return '(invalid URL)'
+
+
+def table_url(value):
+    return value.replace('|', '%7C').replace('<', '%3C').replace('>', '%3E').replace('\n', '').replace('\r', '')
+
+
 def markdown(history):
+    if not history:
+        return '## External link diagnostics\n\n0 unique failing URLs.\n'
+
     counts = Counter(item['category'] for item in history.values())
-    domains = Counter(urlsplit(url).netloc for url in history)
-    lines = ['## External link diagnostics', '', f'{len(history)} unique failing URLs: ' +
-             ', '.join(f'{kind}={count}' for kind, count in sorted(counts.items())), '',
+    domains = Counter(domain_label(url) for url in history)
+    unit = 'URL' if len(history) == 1 else 'URLs'
+    categories = ', '.join(f'{kind}={count}' for kind, count in sorted(counts.items()))
+    lines = ['## External link diagnostics', '', f'{len(history)} unique failing {unit} ({categories})', '',
              'Timeouts and cached errors do not establish that a page is missing.', '',
              '| Domain | Unique URLs |', '| --- | ---: |']
-    lines += [f'| {host} | {count} |' for host, count in sorted(domains.items())]
+    lines += [f'| {table_url(host)} | {count} |' for host, count in sorted(domains.items())]
     lines += ['', '| URL | Category | First observed failure (UTC) | Last observed failure (UTC) |', '| --- | --- | --- | --- |']
     for url, item in history.items():
-        safe = url.replace('|', '%7C').replace('<', '%3C').replace('>', '%3E').replace('\n', '')
+        safe = table_url(url)
         lines.append(f"| <{safe}> | {item['category']} | {item['first_failed']} | {item['last_failed']} |")
     return '\n'.join(lines) + '\n'
 
