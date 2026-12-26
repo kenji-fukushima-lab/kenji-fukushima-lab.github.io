@@ -1,5 +1,46 @@
 const { test, expect } = require("@playwright/test");
 
+for (const [path, query, id] of [
+  ["/resources/", "quizzes", "scientific-name-quizzes"],
+  ["/ja/resources/", "学名クイズ", "学名クイズ"],
+]) {
+  test(`a result in the current page closes search and focuses its section at ${path}`, async ({ page }) => {
+    if (path.startsWith("/ja/")) await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(path);
+    const heading = page.locator(`h2[id="${id}"]`);
+    const fragment = `#${encodeURIComponent(id)}`;
+    const result = page.locator(`#pagefind-search a[href="${path}${fragment}"]`);
+    await page.keyboard.press("Control+k");
+    await page.locator(".pagefind-ui__search-input").fill(query);
+    await expect(result).toBeVisible();
+    // Re-selecting the current fragment does not emit a second hashchange.
+    for (const action of ["keyboard", "click"]) {
+      if (action === "keyboard") await result.press("Enter");
+      else await result.click();
+      await expect(page.locator("#pagefind-modal-shell")).toBeHidden();
+      await expect(page.getByRole("main")).toHaveJSProperty("inert", false);
+      await expect(heading).toBeFocused();
+      await expect(heading).toBeInViewport({ ratio: 1 });
+      expect((await heading.boundingBox()).y).toBeGreaterThanOrEqual((await page.locator("#navbar").boundingBox()).height);
+      expect(new URL(page.url()).hash).toBe(fragment);
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("main").locator('a[href*="carnivorous-plant-quiz"]').first()).toBeFocused();
+      if (action === "keyboard") await page.keyboard.press("Control+k");
+    }
+  });
+}
+
+test("dismissing a mobile search shortcut returns to the focused content link", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/resources/");
+  const link = page.locator('#main-content a[href*="carnivorous-plant-quiz"]').first();
+  await link.focus();
+  await page.keyboard.press("Control+k");
+  await expect(page.locator(".pagefind-ui__search-input")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(link).toBeFocused();
+});
+
 test("mobile search restores focus to the visible navigation toggle", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
@@ -31,6 +72,50 @@ test("search retries a failed script download when reopened", async ({ page }) =
   await expect(page.locator(".pagefind-ui__search-input")).toBeFocused();
   await expect(page.locator('#pagefind-search [role="alert"]')).toHaveCount(0);
   expect(attempts).toBe(2);
+});
+
+test("search can retry a script that never registered the UI or stopped responding", async ({ page }) => {
+  await page.clock.install();
+  const pending = Promise.withResolvers();
+  let attempts = 0;
+  await page.route("**/pagefind/pagefind-ui.js", (route) => {
+    attempts += 1;
+    if (attempts === 1) return route.fulfill({ contentType: "application/javascript", body: "/* incomplete */" });
+    if (attempts === 2) return pending.resolve(route);
+    return route.continue();
+  });
+  await page.goto("/");
+  const alert = page.locator('#pagefind-search [role="alert"]');
+  const trigger = page.locator("#search-toggle");
+  await trigger.click();
+  await expect(alert).toContainText("Search could not be loaded");
+  await page.keyboard.press("Escape");
+  await trigger.click();
+  const stalled = await pending.promise;
+  await expect(page.locator("#pagefind-search")).toHaveText("Loading search…");
+  await page.clock.fastForward(16000);
+  await expect(alert).toBeVisible();
+  await page.keyboard.press("Escape");
+  await stalled.abort();
+  await trigger.click();
+  await expect(page.locator(".pagefind-ui__search-input")).toBeFocused();
+  expect(attempts).toBe(3);
+  await expect(page.locator('script[src="/pagefind/pagefind-ui.js"]')).toHaveCount(1);
+});
+
+test("search works after stylesheet failure and retries the styles without losing the query", async ({ page }) => {
+  let attempts = 0;
+  await page.route("**/pagefind/pagefind-ui.css", (route) => (++attempts === 1 ? route.abort() : route.continue()));
+  await page.goto("/ja/");
+  await page.keyboard.press("Control+k");
+  const input = page.locator(".pagefind-ui__search-input");
+  await input.fill("学名クイズ");
+  await expect(page.locator(".pagefind-ui__result").first()).toBeVisible();
+  await page.getByRole("button", { name: "検索を閉じる" }).click();
+  await page.keyboard.press("Control+k");
+  await expect(input).toHaveValue("学名クイズ");
+  await expect.poll(() => attempts).toBe(2);
+  await expect.poll(() => page.evaluate(() => Boolean(document.querySelector("link[data-pagefind-stylesheet]")?.sheet))).toBe(true);
 });
 
 test("closing search during loading preserves focus and existing inert content", async ({ page }) => {

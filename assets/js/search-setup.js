@@ -72,38 +72,40 @@ const ensurePagefind = () => {
 };
 
 const loadPagefind = () => {
-  if (typeof PagefindUI !== "undefined") {
-    return Promise.resolve();
+  // Keep search usable without CSS and retry a failed stylesheet on the next open.
+  if (!document.querySelector("link[data-pagefind-stylesheet]")) {
+    const stylesheet = document.createElement("link");
+    stylesheet.rel = "stylesheet";
+    stylesheet.href = "/pagefind/pagefind-ui.css";
+    stylesheet.dataset.pagefindStylesheet = "";
+    stylesheet.addEventListener("error", () => stylesheet.remove(), { once: true });
+    document.head.appendChild(stylesheet);
   }
-  if (pagefindLoadPromise) {
-    return pagefindLoadPromise;
-  }
+
+  if (typeof PagefindUI === "function") return Promise.resolve();
+  if (pagefindLoadPromise) return pagefindLoadPromise;
 
   pagefindLoadPromise = new Promise((resolve, reject) => {
-    if (!document.querySelector("link[data-pagefind-stylesheet]")) {
-      const stylesheet = document.createElement("link");
-      stylesheet.rel = "stylesheet";
-      stylesheet.href = "/pagefind/pagefind-ui.css";
-      stylesheet.dataset.pagefindStylesheet = "";
-      document.head.appendChild(stylesheet);
-    }
-
     const script = document.createElement("script");
+    const finish = (loaded) => {
+      window.clearTimeout(timeout);
+      script.onload = script.onerror = null;
+      if (loaded && typeof PagefindUI === "function") {
+        resolve();
+      } else {
+        script.remove();
+        reject(new Error("Pagefind could not be loaded"));
+      }
+    };
+    const timeout = window.setTimeout(() => finish(false), 15000);
     script.src = "/pagefind/pagefind-ui.js";
     script.async = true;
-    script.addEventListener("load", resolve, { once: true });
-    script.addEventListener(
-      "error",
-      () => {
-        script.remove();
-        pagefindLoadPromise = null;
-        reject(new Error("Pagefind could not be loaded"));
-      },
-      { once: true }
-    );
+    script.onload = () => finish(true);
+    script.onerror = () => finish(false);
     document.head.appendChild(script);
+  }).finally(() => {
+    pagefindLoadPromise = null;
   });
-
   return pagefindLoadPromise;
 };
 
@@ -151,16 +153,11 @@ const restoreFocusAfterClose = () => {
   lastFocusedElement = null;
 };
 
-const openPagefindShell = (preferredRestoreTarget = null) => {
+const openPagefindShell = () => {
   if (!pagefindShell) return;
 
   if (!isSearchModalOpen()) {
-    lastFocusedElement =
-      isRestorableFocusTarget(preferredRestoreTarget) && document.contains(preferredRestoreTarget)
-        ? preferredRestoreTarget
-        : isRestorableFocusTarget(document.activeElement)
-          ? document.activeElement
-          : searchToggleButton;
+    lastFocusedElement = isRestorableFocusTarget(document.activeElement) ? document.activeElement : searchToggleButton;
   }
 
   clearPendingFocusRetry();
@@ -198,11 +195,14 @@ const closeSearchModal = () => {
 };
 
 const openSearchModal = async () => {
-  const preferredRestoreTarget = isRestorableFocusTarget(navbarToggleButton) ? navbarToggleButton : null;
   collapseNavbarIfNeeded();
   syncSearchTheme();
-  openPagefindShell(preferredRestoreTarget);
+  openPagefindShell();
 
+  const japanese = document.documentElement.lang.startsWith("ja");
+  if (pagefindRoot && !pagefindInstance) {
+    pagefindRoot.textContent = japanese ? "検索を読み込んでいます…" : "Loading search…";
+  }
   try {
     await loadPagefind();
     if (!isSearchModalOpen()) return;
@@ -211,7 +211,8 @@ const openSearchModal = async () => {
   } catch (error) {
     console.error(error);
     if (pagefindRoot && isSearchModalOpen()) {
-      const message = document.documentElement.lang.startsWith("ja")
+      clearPendingFocusRetry();
+      const message = japanese
         ? "検索を読み込めませんでした。検索を閉じて、もう一度お試しください。"
         : "Search could not be loaded. Close search and try again.";
       const alert = document.createElement("p");
@@ -248,6 +249,31 @@ const trapFocusWithinSearchModal = (event) => {
 
 document.querySelectorAll("[data-pagefind-close]").forEach((element) => {
   element.addEventListener("click", closeSearchModal);
+});
+
+// Same-page results navigate without unloading the dialog. Release the page
+// before the browser follows the fragment, including a repeated selection.
+pagefindRoot?.addEventListener("click", (event) => {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const link = event.target.closest("a[href]");
+  if (!link?.hash || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
+  if (link.origin !== location.origin || link.pathname !== location.pathname || link.search !== location.search) return;
+
+  const fragment = link.hash.slice(1);
+  let section;
+  try {
+    section = document.getElementById(decodeURIComponent(fragment));
+  } catch {
+    section = document.getElementById(fragment);
+  }
+  if (section?.matches("h1, h2, h3, h4, h5, h6")) {
+    if (!section.hasAttribute("tabindex")) {
+      section.tabIndex = -1;
+      section.addEventListener("blur", () => section.removeAttribute("tabindex"), { once: true });
+    }
+    lastFocusedElement = section;
+  }
+  closeSearchModal();
 });
 
 document.addEventListener("focusin", (event) => {
