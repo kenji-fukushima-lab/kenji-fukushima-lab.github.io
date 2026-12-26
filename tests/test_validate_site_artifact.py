@@ -10,6 +10,27 @@ SPEC.loader.exec_module(MODULE)
 
 
 class ArtifactTest(unittest.TestCase):
+    def test_rejects_source_files_and_diagnostics_in_both_site_roots(self):
+        excluded = [
+            'docs/WORKFLOWS.md', 'bin/serve.py', 'CUSTOMIZE.md', 'FAQ.md', 'UPGRADING.md',
+            '_config.yml', 'docker-compose.yml', 'docker-compose-slim.yml', 'purgecss.config.js',
+            'link-health.json', 'link-health-history.json', 'link-health-summary.md',
+            'lighthouse-results-ci/access-1.json', 'lighthouse_results/index.html',
+            'readme_preview/site.png', 'vendor/bundle/example.rb', 'LICENSE',
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            unexpected = [prefix + name for prefix in ('', 'ja/') for name in excluded]
+            allowed = [
+                'index.html', 'ja/index.html', 'build-info.json', 'CNAME', '.nojekyll',
+                'assets/vendor/font/LICENSE', 'ja/research/docs/index.html', 'assets/img/bin/icon.png',
+            ]
+            for name in unexpected + allowed:
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text('example')
+            self.assertEqual(sorted(unexpected), MODULE.unexpected_files(root))
+
     def test_rejects_developer_files_in_every_language(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

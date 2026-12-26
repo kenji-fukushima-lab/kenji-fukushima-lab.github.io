@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Reject developer files in a deployable Jekyll artifact."""
 import argparse
+import json
 from pathlib import Path
 
 FORBIDDEN = {
@@ -13,12 +14,29 @@ FORBIDDEN_DIRECTORIES = {
     '.git', '.github', '.agents', '.venv', 'node_modules', '__pycache__',
     'tests', 'test', 'test-results', 'playwright-report', 'tmp', 'automation',
 }
+# These exclusions apply to the project root and its translated copies. Nested
+# assets can legitimately include directories like vendor/ and license files.
+FORBIDDEN_AT_ROOT = {
+    '_config.yml', 'CUSTOMIZE.md', 'FAQ.md', 'UPGRADING.md', 'LICENSE',
+    'docker-compose.yml', 'docker-compose-slim.yml', 'purgecss.config.js',
+    'link-health.json', 'link-health-history.json', 'link-health-summary.md',
+    'bin', 'docs', 'lighthouse-results-ci', 'lighthouse_results', 'readme_preview', 'vendor',
+}
+MANIFEST = Path(__file__).resolve().parents[1] / 'ci-paths.json'
+LANGUAGE_ROOTS = {prefix.strip('/') for prefix in json.loads(MANIFEST.read_text())['languages'].values() if prefix}
 
 
 def unexpected_files(root):
-    return sorted(str(path.relative_to(root)) for path in root.rglob('*')
-                  if path.is_file() and (path.name in FORBIDDEN or
-                     set(path.relative_to(root).parts[:-1]) & FORBIDDEN_DIRECTORIES))
+    unexpected = []
+    for path in root.rglob('*'):
+        if not path.is_file():
+            continue
+        relative = path.relative_to(root)
+        parts = relative.parts
+        top = parts[1] if len(parts) > 1 and parts[0] in LANGUAGE_ROOTS else parts[0]
+        if path.name in FORBIDDEN or top in FORBIDDEN_AT_ROOT or not FORBIDDEN_DIRECTORIES.isdisjoint(parts[:-1]):
+            unexpected.append(str(relative))
+    return sorted(unexpected)
 
 
 def main():
