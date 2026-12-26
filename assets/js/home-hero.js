@@ -49,13 +49,12 @@
       }
 
       return images
-        .map((image, index) => {
+        .map((image) => {
           if (!image || typeof image.src !== "string" || image.src.trim() === "") {
             return null;
           }
 
           return {
-            id: String(index) + ":" + image.src,
             mobileSrc: typeof image.mobileSrc === "string" && image.mobileSrc.trim() !== "" ? image.mobileSrc : null,
             src: image.src,
           };
@@ -100,131 +99,113 @@
     root.dataset.homeHeroInitialized = "true";
 
     const grid = root.querySelector("[data-home-hero-grid]");
-    const images = readImages(root);
-
-    if (!grid || images.length === 0) {
-      root.setAttribute("aria-busy", "false");
-      return;
-    }
+    const toggle = root.querySelector(".home-hero-gallery__toggle");
+    const images = shuffle(readImages(root));
+    if (!grid || !toggle || images.length === 0) return;
 
     const mobileMedia = window.matchMedia(MOBILE_MEDIA_QUERY);
     const tabletMedia = window.matchMedia(TABLET_MEDIA_QUERY);
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const desktopCount = positiveInteger(root.dataset.desktopCount, 14);
     const tabletCount = positiveInteger(root.dataset.tabletCount, 8);
     const mobileCount = positiveInteger(root.dataset.mobileCount, 6);
     const initialDelay = positiveInteger(root.dataset.initialDelay, 3500);
     const swapInterval = positiveInteger(root.dataset.swapInterval, 2800);
-    let displayedImages = [];
-    let pendingSlots = new Set();
-    let renderGeneration = 0;
+    let visibleCount = 0;
     let isMobile = mobileMedia.matches;
     let isInViewport = true;
+    let pausedByUser = false;
+    let pausedForMotion = motion.matches;
+    let swapTimer;
+    let fadeTimer;
+    let pendingImage = null;
+
+    function schedule(delay = swapInterval) {
+      window.clearTimeout(swapTimer);
+      window.clearTimeout(fadeTimer);
+      pendingImage = null;
+      grid.querySelector(".is-changing")?.classList.remove("is-changing");
+
+      const paused = pausedByUser || pausedForMotion;
+      const label = paused ? toggle.dataset.resume : toggle.dataset.pause;
+      toggle.setAttribute("aria-label", label);
+      toggle.title = label;
+      toggle.classList.toggle("is-paused", paused);
+      toggle.hidden = visibleCount === images.length;
+      if (!toggle.hidden && !paused && isInViewport && !document.hidden) {
+        swapTimer = window.setTimeout(swapOneTile, delay);
+      }
+    }
+
+    function render() {
+      const count = Math.min(images.length, mobileMedia.matches ? mobileCount : tabletMedia.matches ? tabletCount : desktopCount);
+      if (count === visibleCount && isMobile === mobileMedia.matches) return;
+
+      // Keep the same order when a resize crosses one or both breakpoints.
+      visibleCount = count;
+      isMobile = mobileMedia.matches;
+      grid.replaceChildren(...images.slice(0, count).map((image) => createTile(image, isMobile)));
+      schedule(initialDelay);
+    }
+
+    function swapOneTile() {
+      swapTimer = window.setTimeout(swapOneTile, swapInterval);
+      if (pendingImage) return;
+
+      // Swap one visible image with one outside the grid only after it loads.
+      const slot = randomInteger(visibleCount);
+      const next = visibleCount + randomInteger(images.length - visibleCount);
+      const current = grid.children[slot].querySelector("img");
+      const preload = new window.Image();
+      pendingImage = preload;
+
+      function replace() {
+        if (pendingImage !== preload) return;
+        [images[slot], images[next]] = [images[next], images[slot]];
+        current.src = preload.src;
+        current.classList.remove("is-changing");
+        pendingImage = null;
+      }
+
+      preload.onload = () => {
+        if (pendingImage !== preload) return;
+        if (motion.matches) {
+          replace();
+        } else {
+          current.classList.add("is-changing");
+          fadeTimer = window.setTimeout(replace, FADE_OUT_DELAY);
+        }
+      };
+      preload.onerror = () => {
+        if (pendingImage === preload) pendingImage = null;
+      };
+      preload.src = sourceForImage(images[next], isMobile);
+    }
+
+    toggle.addEventListener("click", () => {
+      pausedByUser = !(pausedByUser || pausedForMotion);
+      pausedForMotion = false;
+      schedule();
+    });
+    mediaChangeListener(motion, () => {
+      pausedForMotion = motion.matches;
+      schedule();
+    });
+    mediaChangeListener(mobileMedia, render);
+    mediaChangeListener(tabletMedia, render);
+    document.addEventListener("visibilitychange", () => schedule());
 
     if (typeof window.IntersectionObserver === "function") {
       const observer = new window.IntersectionObserver((entries) => {
         for (const entry of entries) {
-          if (entry.target === root) {
-            isInViewport = entry.isIntersecting;
-          }
+          if (isInViewport === entry.isIntersecting) continue;
+          isInViewport = entry.isIntersecting;
+          schedule();
         }
       });
       observer.observe(root);
     }
-
-    function imageCount() {
-      if (mobileMedia.matches) {
-        return Math.min(mobileCount, images.length);
-      }
-
-      if (tabletMedia.matches) {
-        return Math.min(tabletCount, images.length);
-      }
-
-      return Math.min(desktopCount, images.length);
-    }
-
-    function render() {
-      renderGeneration += 1;
-      isMobile = mobileMedia.matches;
-      displayedImages = shuffle(images).slice(0, imageCount());
-      pendingSlots = new Set();
-      grid.replaceChildren(...displayedImages.map((image) => createTile(image, isMobile)));
-      root.setAttribute("aria-busy", "false");
-    }
-
-    function replacementCandidates(slot) {
-      const displayedIds = new Set(displayedImages.map((image) => image.id));
-      const currentImage = displayedImages[slot];
-
-      return images.filter((image) => !displayedIds.has(image.id) && (!currentImage || image.id !== currentImage.id));
-    }
-
-    function swapOneTile() {
-      if (document.hidden || !isInViewport || displayedImages.length === 0) {
-        return;
-      }
-
-      const availableSlots = displayedImages.map((image, slot) => slot).filter((slot) => !pendingSlots.has(slot));
-
-      if (availableSlots.length === 0) {
-        return;
-      }
-
-      const slot = availableSlots[randomInteger(availableSlots.length)];
-      const candidates = replacementCandidates(slot);
-
-      if (candidates.length === 0) {
-        return;
-      }
-
-      const nextImage = candidates[randomInteger(candidates.length)];
-      const nextSource = sourceForImage(nextImage, isMobile);
-      const tile = grid.children[slot];
-      const currentElement = tile && tile.querySelector("img");
-
-      if (!currentElement) {
-        return;
-      }
-
-      const generation = renderGeneration;
-      pendingSlots.add(slot);
-
-      const preload = new window.Image();
-      preload.onload = () => {
-        pendingSlots.delete(slot);
-
-        if (generation !== renderGeneration) {
-          return;
-        }
-
-        displayedImages[slot] = nextImage;
-        currentElement.classList.add("is-changing");
-
-        window.setTimeout(() => {
-          if (generation !== renderGeneration) {
-            return;
-          }
-
-          currentElement.src = nextSource;
-          window.requestAnimationFrame(() => {
-            currentElement.classList.remove("is-changing");
-          });
-        }, FADE_OUT_DELAY);
-      };
-      preload.onerror = () => {
-        pendingSlots.delete(slot);
-      };
-      preload.src = nextSource;
-    }
-
     render();
-    mediaChangeListener(mobileMedia, render);
-    mediaChangeListener(tabletMedia, render);
-
-    window.setTimeout(() => {
-      swapOneTile();
-      window.setInterval(swapOneTile, swapInterval);
-    }, initialDelay);
   }
 
   function initialize() {

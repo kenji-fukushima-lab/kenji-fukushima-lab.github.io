@@ -25,11 +25,21 @@ layout: default
       data-mobile-count="{{ home_hero.mobile_count | default: 6 }}"
       data-initial-delay="{{ home_hero.initial_delay_ms | default: 3500 }}"
       data-swap-interval="{{ home_hero.swap_interval_ms | default: 2800 }}"
-      role="img"
-      aria-label="{{ hero_image_alt | escape }}"
-      aria-busy="true"
     >
-      <div class="home-hero-gallery__grid" data-home-hero-grid></div>
+      <div id="home-hero-grid" class="home-hero-gallery__grid" data-home-hero-grid role="img" aria-label="{{ hero_image_alt | escape }}"></div>
+      <button
+        type="button"
+        class="home-hero-gallery__toggle"
+        aria-controls="home-hero-grid"
+        data-pause="{% if site.active_lang == 'ja' %}写真の自動切り替えを一時停止{% else %}Pause slideshow{% endif %}"
+        data-resume="{% if site.active_lang == 'ja' %}写真の自動切り替えを再開{% else %}Resume slideshow{% endif %}"
+        hidden
+      >
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
+          <path class="pause-icon" d="M3 2h4v12H3zm6 0h4v12H9z"></path>
+          <path class="play-icon" d="M3 1v14l12-7z"></path>
+        </svg>
+      </button>
       <script type="application/json" data-home-hero-images>
         [
           {% for image in home_hero.images %}

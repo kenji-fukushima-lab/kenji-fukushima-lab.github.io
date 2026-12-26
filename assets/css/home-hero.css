@@ -1,7 +1,45 @@
 .home-hero-gallery {
+  position: relative;
   width: 100%;
   aspect-ratio: 7 / 2;
   margin-bottom: 1.5rem;
+}
+
+.home-hero-gallery:has(.home-hero-gallery__fallback) {
+  aspect-ratio: auto;
+}
+
+.home-hero-gallery__grid:empty,
+.home-hero-gallery__toggle[hidden],
+.home-hero-gallery__toggle.is-paused .pause-icon,
+.home-hero-gallery__toggle:not(.is-paused) .play-icon {
+  display: none;
+}
+
+.home-hero-gallery__toggle {
+  position: absolute;
+  right: 0.45rem;
+  bottom: 0.45rem;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid white;
+  border-radius: 50%;
+  color: white;
+  background: rgb(0 0 0 / 72%);
+  cursor: pointer;
+}
+
+.home-hero-gallery__toggle:hover {
+  background: black;
+}
+
+.home-hero-gallery__toggle:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px black;
 }
 
 .home-hero-gallery__grid {
