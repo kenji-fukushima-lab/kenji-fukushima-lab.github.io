@@ -33,6 +33,47 @@ test("search retries a failed script download when reopened", async ({ page }) =
   expect(attempts).toBe(2);
 });
 
+test("closing search during loading preserves focus and existing inert content", async ({ page }) => {
+  const pending = Promise.withResolvers();
+  await page.route("**/pagefind/pagefind-ui.js", pending.resolve);
+  await page.goto("/");
+  const trigger = page.locator("#search-toggle");
+  const shell = page.locator("#pagefind-modal-shell");
+  await page.evaluate(() => {
+    const background = document.createElement("aside");
+    background.id = "unavailable";
+    background.inert = true;
+    document.body.append(background);
+  });
+  await trigger.click();
+  const script = await pending.promise;
+  await page.keyboard.press("Escape");
+  await script.continue();
+  await page.waitForFunction(() => typeof PagefindUI !== "undefined");
+  await expect(shell).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(page.locator("#unavailable")).toHaveJSProperty("inert", true);
+  await expect(shell.locator("input")).toHaveCount(0);
+
+  await trigger.click();
+  await expect(shell.locator(".pagefind-ui__search-input")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+});
+
+test("the search shortcut leaves the publication request dialog in control", async ({ page }) => {
+  await page.goto("/publications/", { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Request access", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Request publication access" });
+  const cancel = dialog.getByRole("button", { name: "Cancel" });
+  await cancel.focus();
+  await page.keyboard.press("Control+k");
+  await expect(page.locator("#pagefind-modal-shell")).toBeHidden();
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});
+
 for (const width of [1440, 390]) {
   test(`search works without the jQuery CDN at width ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });

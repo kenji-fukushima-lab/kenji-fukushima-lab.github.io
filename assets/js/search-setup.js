@@ -3,6 +3,7 @@ const pagefindShell = document.getElementById("pagefind-modal-shell");
 const pagefindDialog = pagefindShell?.querySelector(".pagefind-modal-shell__dialog");
 const pagefindRoot = document.getElementById("pagefind-search");
 const navbarToggleButton = document.querySelector(".navbar-toggler");
+const backgroundElements = new Set();
 
 let pagefindInstance = null;
 let pagefindLoadPromise = null;
@@ -32,7 +33,7 @@ const isRestorableFocusTarget = (target) =>
   target !== document.body &&
   target !== document.documentElement &&
   !pagefindShell?.contains(target) &&
-  target.getAttribute("inert") === null &&
+  !target.closest("[inert]") &&
   target.getClientRects().length > 0;
 
 const clearPendingFocusRetry = () => {
@@ -43,15 +44,16 @@ const clearPendingFocusRetry = () => {
 };
 
 const setPageBackgroundInert = (isInert) => {
-  Array.from(document.body.children)
-    .filter((element) => element !== pagefindShell && element.tagName !== "SCRIPT")
-    .forEach((element) => {
-      if (isInert) {
-        element.setAttribute("inert", "");
-      } else {
-        element.removeAttribute("inert");
-      }
-    });
+  if (!isInert) {
+    for (const element of backgroundElements) element.removeAttribute("inert");
+    backgroundElements.clear();
+    return;
+  }
+  for (const element of document.body.children) {
+    if (element === pagefindShell || element.tagName === "SCRIPT" || element.hasAttribute("inert")) continue;
+    element.setAttribute("inert", "");
+    backgroundElements.add(element);
+  }
 };
 
 const ensurePagefind = () => {
@@ -106,6 +108,7 @@ const loadPagefind = () => {
 };
 
 const focusPagefindInput = (attempt = 0) => {
+  if (!isSearchModalOpen()) return false;
   const input = pagefindRoot?.querySelector(".pagefind-ui__search-input");
   if (input instanceof HTMLElement) {
     input.focus();
@@ -113,7 +116,7 @@ const focusPagefindInput = (attempt = 0) => {
     return true;
   }
 
-  if (!isSearchModalOpen() || attempt >= 8) {
+  if (attempt >= 8) {
     return false;
   }
 
@@ -162,12 +165,14 @@ const openPagefindShell = (preferredRestoreTarget = null) => {
 
   clearPendingFocusRetry();
   pagefindShell.hidden = false;
+  pagefindShell.inert = false;
   pagefindShell.setAttribute("aria-hidden", "false");
   document.body.classList.add("pagefind-modal-open");
   setPageBackgroundInert(true);
   pagefindShell.classList.add("is-open");
   pagefindDialog?.focus({ preventScroll: true });
   window.requestAnimationFrame(() => {
+    if (!isSearchModalOpen()) return;
     if (!(document.activeElement instanceof HTMLElement) || !pagefindShell.contains(document.activeElement)) {
       pagefindDialog?.focus({ preventScroll: true });
     }
@@ -180,15 +185,16 @@ const closeSearchModal = () => {
 
   clearPendingFocusRetry();
   pagefindShell.classList.remove("is-open");
+  pagefindShell.inert = true;
   pagefindShell.setAttribute("aria-hidden", "true");
   document.body.classList.remove("pagefind-modal-open");
   setPageBackgroundInert(false);
+  restoreFocusAfterClose();
   window.setTimeout(() => {
     if (pagefindShell.getAttribute("aria-hidden") === "true") {
       pagefindShell.hidden = true;
     }
   }, 180);
-  window.setTimeout(restoreFocusAfterClose, 0);
 };
 
 const openSearchModal = async () => {
@@ -199,11 +205,12 @@ const openSearchModal = async () => {
 
   try {
     await loadPagefind();
+    if (!isSearchModalOpen()) return;
     ensurePagefind();
     focusPagefindInput();
   } catch (error) {
     console.error(error);
-    if (pagefindRoot) {
+    if (pagefindRoot && isSearchModalOpen()) {
       const message = document.documentElement.lang.startsWith("ja")
         ? "検索を読み込めませんでした。検索を閉じて、もう一度お試しください。"
         : "Search could not be loaded. Close search and try again.";
@@ -254,7 +261,7 @@ document.addEventListener("focusin", (event) => {
 const handleGlobalSearchKeydown = (event) => {
   const isSearchShortcut = (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k";
 
-  if (isSearchShortcut && (!isEditableTarget(event.target) || isSearchModalOpen())) {
+  if (isSearchShortcut && !document.querySelector("dialog[open]") && (!isEditableTarget(event.target) || isSearchModalOpen())) {
     event.preventDefault();
     openSearchModal();
     return;
