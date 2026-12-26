@@ -16,7 +16,6 @@ import re
 import sys
 import time
 import urllib.error
-import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -34,6 +33,8 @@ ENTRY_SPECIFIC_REQUIRED = {
     "phdthesis": ("school",),
 }
 
+# Only these fields are split into separate links by _layouts/bib.liquid.
+URL_LIST_FIELDS = ("feature_article", "press_release", "correction")
 URL_FIELDS = (
     "url",
     "preprint",
@@ -46,16 +47,14 @@ URL_FIELDS = (
     "poster",
     "slides",
     "website",
-    "feature_article",
-    "press_release",
-    "correction",
+    *URL_LIST_FIELDS,
 )
 
 HTTP_TIMEOUT_SECONDS = 12
 HTTP_MAX_RETRIES = 2
 WORKERS = 8
 RETRYABLE_HTTP_STATUSES = frozenset({408, 425, 500, 502, 503, 504})
-HEAD_GET_FALLBACK_STATUSES = frozenset({400, 404, 405, 429, 500, 501, 502, 503, 504})
+HEAD_GET_FALLBACK_STATUSES = frozenset({400, 404, 405, 500, 501, 502, 503, 504})
 
 USER_AGENT = "Mozilla/5.0 (compatible; papers-bib-validator/1.0; +https://github.com)"
 
@@ -81,7 +80,8 @@ class ValidationResult:
 
 
 def normalize_value(raw: str) -> str:
-    value = raw.strip().strip(",").strip()
+    # parse_fields_blob already consumed the field separators.
+    value = raw.strip()
     if value in ("{}", ""):
         return ""
     if value.startswith("{") and value.endswith("}"):
@@ -97,14 +97,6 @@ def normalize_doi(raw: str) -> str:
         return ""
     value = re.sub(r"^https?://(dx\.)?doi\.org/", "", value, flags=re.IGNORECASE)
     return value.strip()
-
-
-def split_possible_urls(raw: str) -> list[str]:
-    cleaned = normalize_value(raw)
-    if not cleaned:
-        return []
-    candidates = [item.strip() for item in cleaned.split(",")]
-    return [item for item in candidates if item and URL_PATTERN.match(item)]
 
 
 def find_matching_brace(text: str, start_index: int) -> int:
@@ -303,8 +295,12 @@ def collect_urls(entries: list[Entry]) -> dict[str, set[str]]:
     for entry in entries:
         urls: set[str] = set()
         for field in URL_FIELDS:
-            for url in split_possible_urls(entry.fields.get(field, "")):
-                urls.add(url)
+            value = normalize_value(entry.fields.get(field, ""))
+            candidates = value.split(",") if field in URL_LIST_FIELDS else [value]
+            for candidate in candidates:
+                url = candidate.strip()
+                if URL_PATTERN.match(url):
+                    urls.add(url)
         doi = normalize_doi(entry.fields.get("doi", ""))
         if doi:
             urls.add(f"https://doi.org/{doi}")
@@ -315,44 +311,28 @@ def collect_urls(entries: list[Entry]) -> dict[str, set[str]]:
 
 def request_url(url: str) -> tuple[bool, str]:
     headers = {"User-Agent": USER_AGENT}
-    methods = ("HEAD", "GET")
-    for method in methods:
-        retries = 0
-        while retries <= HTTP_MAX_RETRIES:
+    for method in ("HEAD", "GET"):
+        for attempt in range(HTTP_MAX_RETRIES + 1):
             request = urllib.request.Request(url=url, method=method, headers=headers)
             try:
                 with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
                     status = response.status
-                    if 200 <= status < 400:
-                        return True, f"{status}"
-                    if status in (403, 405, 429):
-                        return True, f"{status}"
-                    if method == "HEAD" and status in HEAD_GET_FALLBACK_STATUSES:
-                        break
-                    if status in RETRYABLE_HTTP_STATUSES:
-                        retries += 1
-                        if retries <= HTTP_MAX_RETRIES:
-                            time.sleep(0.5 * retries)
-                            continue
-                    return False, f"{status}"
             except urllib.error.HTTPError as error:
-                if error.code in (403, 405, 429):
-                    return True, str(error.code)
-                if method == "HEAD" and error.code in HEAD_GET_FALLBACK_STATUSES:
-                    break
-                if error.code in RETRYABLE_HTTP_STATUSES:
-                    retries += 1
-                    if retries <= HTTP_MAX_RETRIES:
-                        time.sleep(0.5 * retries)
-                        continue
-                return False, str(error.code)
+                status = error.code
+                error.close()
             except (urllib.error.URLError, TimeoutError):
-                retries += 1
-                if retries <= HTTP_MAX_RETRIES:
-                    time.sleep(0.5 * retries)
-                else:
-                    return False, "timeout"
-        # fallback to GET when HEAD fails with method-related status
+                status = None
+
+            if status is not None:
+                if 200 <= status < 400 or status in (403, 429):
+                    return True, str(status)
+                if method == "HEAD" and status in HEAD_GET_FALLBACK_STATUSES:
+                    break
+                if status not in RETRYABLE_HTTP_STATUSES:
+                    return False, str(status)
+            if attempt == HTTP_MAX_RETRIES:
+                return False, "timeout" if status is None else str(status)
+            time.sleep(0.5 * (attempt + 1))
     return False, "unreachable"
 
 
