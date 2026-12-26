@@ -70,8 +70,14 @@ Future-dated posts become eligible only after their timestamp; a missed daily
 run is caught up on the next build. `_scheduled` sources are not moved into
 `_posts` by a bot. See [scheduling](docs/WORKFLOWS.md#scheduled-posts).
 
-The Japanese blog feed is available at `/ja/feed.xml` and `/feed.xml`.
-`_plugins/generated_site_indexes.rb` selects publishable posts for the feed.
+Feed readers can discover the
+[Japanese Atom feed](https://kenji-fukushima-lab.github.io/ja/feed.xml)
+from either homepage or the blog. The existing `/feed.xml` address also works.
+The feed lists the ten most recently published posts selected by
+`_plugins/generated_site_indexes.rb`. Set `last_updated` when revising a post.
+The feed uses the latest revision or publication time among its entries and
+keeps them in publication order.
+
 The Japanese blog is in navigation. The English blog is hidden from navigation
 and marked `noindex`.
 

@@ -55,6 +55,9 @@
 {% endif %}
 <link rel="stylesheet" href="{{ '/assets/css/main.css' | relative_url | bust_css_cache }}">
 <link rel="canonical" href="{{ canonical_url }}">
+{% if page.layout == 'about' or page.url contains '/blog/' %}
+  {% include blog/feed_link.liquid %}
+{% endif %}
 {% assign has_alternate_links = false %}
 {% if alternate_languages.size > 1 %}
   {% if page.page_id or page.collection == 'news' %}

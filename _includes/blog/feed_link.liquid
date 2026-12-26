@@ -1,0 +1,14 @@
+{% comment %}Both endpoints serve Japanese posts. Advertise the localized URL even on English pages.{% endcomment %}
+{% assign feed_path = '/ja/feed.xml' %}
+{% if site.active_lang == 'ja' %}
+  {% assign feed_label = '研究室ブログの更新情報（Atom）' %}
+{% else %}
+  {% assign feed_label = 'Fukushima Lab blog in Japanese (Atom)' %}
+{% endif %}
+{% if include.icon %}
+  <a href="{{ feed_path | relative_url }}" hreflang="ja" type="application/atom+xml" title="{{ feed_label }}" aria-label="{{ feed_label }}">
+    <i class="fas fa-rss-square" aria-hidden="true"></i>
+  </a>
+{% else %}
+  <link rel="alternate" type="application/atom+xml" href="{{ feed_path | absolute_url }}" title="{{ feed_label }}">
+{% endif %}
