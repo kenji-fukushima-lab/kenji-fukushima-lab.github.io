@@ -99,7 +99,8 @@
   line-height: 1.55;
 }
 
-.access-map-wrap [hidden] {
+.access-map-wrap [hidden],
+.outreach-media [hidden] {
   display: none;
 }
 
@@ -107,7 +108,8 @@
   padding-inline: 0.55rem;
 }
 
-.access-map-wrap button {
+.access-map-wrap button,
+.outreach-video-links button {
   background: var(--global-theme-color);
   color: var(--global-bg-color);
   border-color: var(--global-theme-color);
@@ -144,6 +146,10 @@
   gap: 0.85rem;
 }
 
+.outreach-requests {
+  grid-column: 1 / -1;
+}
+
 .book-feature {
   margin-top: 0.65rem;
   display: grid;
@@ -154,6 +160,7 @@
 
 .book-feature-cover {
   display: inline-block;
+  justify-self: start;
   border-radius: 0.55rem;
   overflow: hidden;
   border: 1px solid var(--modern-border);
@@ -174,15 +181,42 @@
   margin-top: 0.45rem;
 }
 
-.outreach-video-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.6rem;
+.outreach-media {
   margin-top: 0.65rem;
 }
 
+.outreach-media + .outreach-media {
+  border-top: 1px solid var(--modern-border);
+  padding-top: 0.65rem;
+}
+
+.outreach-video-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.outreach-video-links a {
+  flex: 1 1 12rem;
+  color: var(--global-text-color);
+  font-size: 0.94rem;
+}
+
+.outreach-video-links a span:first-child {
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}
+
+.outreach-video-source {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--modern-muted);
+}
+
 .outreach-media figure {
-  margin: 0;
+  margin: 0.65rem 0 0;
 }
 
 .outreach-media iframe,
@@ -192,14 +226,10 @@
   aspect-ratio: 16 / 9;
   height: auto !important;
   min-width: 0;
+  min-height: 200px;
   border: 0;
   border-radius: 0.65rem;
   background: #000;
-}
-
-.outreach-note {
-  margin-top: 0.55rem;
-  color: var(--modern-muted);
 }
 
 .feature-link-grid {
@@ -249,10 +279,6 @@
   .outreach-grid {
     grid-template-columns: 1fr;
   }
-
-  .outreach-video-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 680px) {
@@ -273,10 +299,6 @@
   }
 
   .feature-thumb-link {
-    grid-template-columns: 1fr;
-  }
-
-  .outreach-video-grid {
     grid-template-columns: 1fr;
   }
 }

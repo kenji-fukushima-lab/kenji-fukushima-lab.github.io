@@ -44,10 +44,11 @@ function checkedPaths() {
     .map((path) => new URL(path, "https://example.invalid/").pathname);
 }
 
-async function checkAccessibility(page, path) {
+async function checkAccessibility(page, path, { openPlayer = false } = {}) {
   // Remote badges and embedded players can keep requests open after the page is ready.
   await page.goto(path, { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("main")).toBeVisible();
+  if (openPlayer) await page.locator(".outreach-media button").first().click();
   await page.evaluate(() => document.fonts.ready);
 
   const untitledFrames = await page
@@ -89,7 +90,7 @@ for (const [path, resource] of [
     });
 
     try {
-      await checkAccessibility(page, path);
+      await checkAccessibility(page, path, { openPlayer: path === "/outreach/" });
       expect(pendingRequests.length).toBeGreaterThan(0);
     } finally {
       await Promise.all(pendingRequests.map((route) => route.abort()));

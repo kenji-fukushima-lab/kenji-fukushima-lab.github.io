@@ -1,0 +1,37 @@
+{% assign embed_url = 'https://www.youtube.com/embed/' | append: include.id %}
+{% assign watch_url = 'https://www.youtube.com/watch?v=' | append: include.id %}
+{% if include.start %}
+  {% assign embed_url = embed_url | append: '?start=' | append: include.start %}
+  {% assign watch_url = watch_url | append: '&t=' | append: include.start | append: 's' %}
+{% endif %}
+{% if site.active_lang == 'ja' %}
+  {% assign show_player = '動画を表示' %}
+  {% assign hide_player = '動画を閉じる' %}
+{% else %}
+  {% assign show_player = 'Show player' %}
+  {% assign hide_player = 'Hide player' %}
+{% endif %}
+<div class="outreach-media">
+  <div class="outreach-video-links">
+    <a href="{{ watch_url | escape }}">
+      <span id="video-title-{{ include.id }}">{{ include.title | escape }}</span>
+      <span class="outreach-video-source">YouTube</span>
+    </a>
+    <button
+      type="button"
+      class="quick-link"
+      id="video-toggle-{{ include.id }}"
+      aria-labelledby="video-toggle-{{ include.id }} video-title-{{ include.id }}"
+      aria-controls="video-panel-{{ include.id }}"
+      aria-expanded="false"
+      data-hide="{{ hide_player }}"
+      hidden
+    >
+      {{ show_player }}
+    </button>
+  </div>
+  <template>
+    {% include video.liquid path=embed_url title=include.title class="outreach-video" %}
+  </template>
+  <div id="video-panel-{{ include.id }}" hidden></div>
+</div>

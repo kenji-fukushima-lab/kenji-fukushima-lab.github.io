@@ -10,10 +10,9 @@ nav_order: 6
 ---
 
 <link rel="stylesheet" href="/assets/css/access-outreach.css">
+<script defer src="{{ '/assets/js/outreach-videos.js' | relative_url | bust_file_cache }}"></script>
 
 {% assign radio_archive_video_ids = site.data.outreach.radio_archive_latest_video_ids %}
-{% assign youtube_domain = "https://www.youtube.com" %}
-{% assign youtube_embed_prefix = "/embed/" %}
 
 <div class="modern-page modern-outreach">
   <section class="modern-hero">
@@ -57,46 +56,7 @@ nav_order: 6
 
     <article class="modern-card">
       <h3>講演</h3>
-      <div class="outreach-media">
-        {% include video.liquid path="https://www.youtube.com/embed/diSNh5Ym_Dk?start=3883" class="outreach-video" %}
-      </div>
-    </article>
-
-    <article class="modern-card">
-      <h3>ラジオ出演</h3>
-      <p>
-        <a href="https://777fm.com/">ＦＭみしま・かんなみ（ボイス・キュー）</a> の番組「きゅんです！サイエンス」で研究を紹介しています。
-      </p>
-      <div class="outreach-video-grid">
-        {% for video_id in radio_archive_video_ids limit: 3 %}
-          <div class="outreach-media">
-            {% assign radio_embed_url = youtube_domain | append: youtube_embed_prefix | append: video_id %}
-            {% include video.liquid path=radio_embed_url class="outreach-video" %}
-          </div>
-        {% endfor %}
-      </div>
-      <div class="quick-links">
-        <a class="quick-link" href="https://www.youtube.com/@Iden-chan/search?query=%E7%A6%8F%E5%B3%B6%E5%81%A5%E5%85%90">ラジオ出演回アーカイブ</a>
-      </div>
-      <p class="outreach-note">最新3本を表示しています。</p>
-    </article>
-
-    <article class="modern-card">
-      <h3>解説動画</h3>
-      <p>
-        ゆるふわ生物学チャンネルにて、研究内容や食虫植物モチーフのポケモンについて解説した動画です。
-      </p>
-      <div class="outreach-video-grid">
-        <div class="outreach-media">
-          {% include video.liquid path="https://www.youtube.com/embed/bJcHKZ9alfc" class="outreach-video" %}
-        </div>
-        <div class="outreach-media">
-          {% include video.liquid path="https://www.youtube.com/embed/KZHpoL6-jkU" class="outreach-video" %}
-        </div>
-        <div class="outreach-media">
-          {% include video.liquid path="https://www.youtube.com/embed/wThdW1qgELA" class="outreach-video" %}
-        </div>
-      </div>
+      {% include outreach_video.liquid id="diSNh5Ym_Dk" start="3883" title="遺伝学講座・みしま2025" %}
     </article>
 
     <article class="modern-card">
@@ -110,6 +70,30 @@ nav_order: 6
     </article>
 
     <article class="modern-card">
+      <h3>ラジオ出演</h3>
+      <p>
+        <a href="https://777fm.com/">ＦＭみしま・かんなみ（ボイス・キュー）</a> の番組「きゅんです！サイエンス」で研究を紹介しています。
+      </p>
+      {% for video_id in radio_archive_video_ids limit: 3 %}
+        {% capture radio_title %}きゅんです！サイエンス（{{ forloop.index }}/{{ forloop.length }}）{% endcapture %}
+        {% include outreach_video.liquid id=video_id title=radio_title %}
+      {% endfor %}
+      <div class="quick-links">
+        <a class="quick-link" href="https://www.youtube.com/@Iden-chan/search?query=%E7%A6%8F%E5%B3%B6%E5%81%A5%E5%85%90">ラジオ出演回アーカイブ</a>
+      </div>
+    </article>
+
+    <article class="modern-card">
+      <h3>解説動画</h3>
+      <p>
+        ゆるふわ生物学チャンネルにて、研究内容や食虫植物モチーフのポケモンについて解説した動画です。
+      </p>
+      {% include outreach_video.liquid id="bJcHKZ9alfc" title="食虫植物とポケモン" %}
+      {% include outreach_video.liquid id="KZHpoL6-jkU" title="食虫植物の生き方（前編）" %}
+      {% include outreach_video.liquid id="wThdW1qgELA" title="食虫植物の生き方（後編）" %}
+    </article>
+
+    <article class="modern-card outreach-requests">
       <h3>講演・執筆・取材等のご依頼</h3>
       <p>当研究室スタッフへのご依頼に伴う、国立遺伝学研究所の兼業手続き、依頼状の記入情報、提出方法をご案内しています。</p>
       <div class="quick-links">

@@ -9,10 +9,9 @@ nav_order: 6
 ---
 
 <link rel="stylesheet" href="/assets/css/access-outreach.css">
+<script defer src="{{ '/assets/js/outreach-videos.js' | relative_url | bust_file_cache }}"></script>
 
 {% assign radio_archive_video_ids = site.data.outreach.radio_archive_latest_video_ids %}
-{% assign youtube_domain = "https://www.youtube.com" %}
-{% assign youtube_embed_prefix = "/embed/" %}
 
 <div class="modern-page modern-outreach">
   <section class="modern-hero">
@@ -53,49 +52,7 @@ nav_order: 6
 
     <article class="modern-card">
       <h3>Featured Lecture</h3>
-      <div class="outreach-media">
-        {% include video.liquid path="https://www.youtube.com/embed/diSNh5Ym_Dk?start=3883" class="outreach-video" %}
-      </div>
-    </article>
-
-    <article class="modern-card">
-      <h3>Radio Program</h3>
-      <p>
-        We discuss research topics in the FM Mishima-Kannami (Voice Cue) program
-        <em>Kyun desu! Science</em>.
-      </p>
-      <div class="outreach-video-grid">
-        {% for video_id in radio_archive_video_ids limit: 3 %}
-          <div class="outreach-media">
-            {% assign radio_embed_url = youtube_domain | append: youtube_embed_prefix | append: video_id %}
-            {% include video.liquid path=radio_embed_url class="outreach-video" %}
-          </div>
-        {% endfor %}
-      </div>
-      <div class="quick-links">
-        <a class="quick-link" href="https://www.youtube.com/@Iden-chan/search?query=%E7%A6%8F%E5%B3%B6%E5%81%A5%E5%85%90">Radio archive</a>
-      </div>
-      <p class="outreach-note">
-        The latest three episodes are shown above.
-      </p>
-    </article>
-
-    <article class="modern-card">
-      <h3>Explainer Videos</h3>
-      <p>
-        Invited videos on Yuru Fuwa Biology Channel covering our research and carnivorous-plant-inspired Pokémon.
-      </p>
-      <div class="outreach-video-grid">
-        <div class="outreach-media">
-          {% include video.liquid path="https://www.youtube.com/embed/bJcHKZ9alfc" class="outreach-video" %}
-        </div>
-        <div class="outreach-media">
-          {% include video.liquid path="https://www.youtube.com/embed/KZHpoL6-jkU" class="outreach-video" %}
-        </div>
-        <div class="outreach-media">
-          {% include video.liquid path="https://www.youtube.com/embed/wThdW1qgELA" class="outreach-video" %}
-        </div>
-      </div>
+      {% include outreach_video.liquid id="diSNh5Ym_Dk" start="3883" title="Mishima Genetics Lecture 2025" %}
     </article>
 
     <article class="modern-card">
@@ -109,6 +66,31 @@ nav_order: 6
       <div class="quick-links">
         <a class="quick-link" href="https://researchmap.jp/kenji_fukushima/social_contribution?lang=en">Researchmap archive</a>
       </div>
+    </article>
+
+    <article class="modern-card">
+      <h3>Radio Program</h3>
+      <p>
+        We discuss research topics in the FM Mishima-Kannami (Voice Cue) program
+        <em>Kyun desu! Science</em>.
+      </p>
+      {% for video_id in radio_archive_video_ids limit: 3 %}
+        {% capture radio_title %}Kyun desu! Science ({{ forloop.index }} of {{ forloop.length }}){% endcapture %}
+        {% include outreach_video.liquid id=video_id title=radio_title %}
+      {% endfor %}
+      <div class="quick-links">
+        <a class="quick-link" href="https://www.youtube.com/@Iden-chan/search?query=%E7%A6%8F%E5%B3%B6%E5%81%A5%E5%85%90">Radio archive</a>
+      </div>
+    </article>
+
+    <article class="modern-card">
+      <h3>Explainer Videos</h3>
+      <p>
+        Invited videos on Yuru Fuwa Biology Channel covering our research and carnivorous-plant-inspired Pokémon.
+      </p>
+      {% include outreach_video.liquid id="bJcHKZ9alfc" title="Carnivorous plants and Pokémon" %}
+      {% include outreach_video.liquid id="KZHpoL6-jkU" title="How carnivorous plants live, part 1" %}
+      {% include outreach_video.liquid id="wThdW1qgELA" title="How carnivorous plants live, part 2" %}
     </article>
 
   </section>
