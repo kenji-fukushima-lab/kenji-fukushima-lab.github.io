@@ -14,6 +14,14 @@ SPEC.loader.exec_module(MODULE)
 
 
 class ClassifyCiChangesTest(unittest.TestCase):
+    def classify_input(self, text, event, *flags):
+        output = subprocess.check_output(
+            [sys.executable, str(SCRIPT), "--event", event, *flags],
+            text=True,
+            input=text,
+        )
+        return dict(line.split("=", 1) for line in output.splitlines())
+
     def test_build_validators_exercise_production_output_without_deployment(self):
         for path in (
             ".github/scripts/validate_generated_feeds.py",
@@ -71,6 +79,42 @@ class ClassifyCiChangesTest(unittest.TestCase):
 
         self.assertEqual("true", result["site_changed"])
         self.assertEqual("/ja/blog/", result["lighthouse_urls"])
+
+    def test_git_quoted_japanese_paths_select_the_same_checks_as_unquoted_paths(self):
+        with tempfile.TemporaryDirectory() as directory:
+            def git(*args):
+                return subprocess.check_output(["git", "-C", directory, "-c", "core.quotePath=true", *args], text=True)
+
+            git("init", "-q")
+            for path in ("_posts/ja/2026-12-26-冬の研究室.md", 'tests/ui/検索 "日英".spec.js', "docs/手順.md"):
+                with self.subTest(path=path):
+                    source = pathlib.Path(directory) / path
+                    source.parent.mkdir(parents=True, exist_ok=True)
+                    source.touch()
+                    git("add", "--", path)
+                    listing = git("ls-files", "--", path)
+                    self.assertTrue(listing.startswith('"'))
+                    self.assertEqual(MODULE.classify([path], "push"), self.classify_input(listing, "push"))
+                    diff = git("diff", "--no-renames", "--name-status", "--cached", "--", path)
+                    self.assertEqual(
+                        MODULE.classify([path], "pull_request"),
+                        self.classify_input(diff, "pull_request", "--name-status"),
+                    )
+
+    def test_filename_derived_audit_urls_encode_route_and_line_separators(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            for path, route in (
+                ("a,b #1.html", "/a%2Cb%20%231.html"),
+                ("a\nb.html", "/a%0Ab.html"),
+                ("_projects/ja/a,b.md", "/ja/research/a%2Cb/"),
+            ):
+                with self.subTest(path=path):
+                    source = root / path
+                    source.parent.mkdir(parents=True, exist_ok=True)
+                    source.write_text("---\ntitle: Demo\n---\n")
+                    result = MODULE.classify([path], "push", root=root)
+                    self.assertIn(route, result["lighthouse_urls"].split(","))
 
     def test_global_asset_runs_every_lighthouse_url(self):
         result = MODULE.classify(["assets/css/main.scss"], "pull_request")
@@ -168,12 +212,7 @@ class ClassifyCiChangesTest(unittest.TestCase):
                     git("mv", source, destination)
                     entries = git("diff", *flags.split(), "--cached").splitlines()
                     self.assertEqual({f"D\t{source}", f"A\t{destination}"}, set(entries))
-                    output = subprocess.check_output(
-                        [sys.executable, str(SCRIPT), "--event", "push", "--name-status"],
-                        text=True,
-                        input="\n".join(entries),
-                    )
-                    result = dict(line.split("=", 1) for line in output.splitlines())
+                    result = self.classify_input("\n".join(entries), "push", "--name-status")
                     self.assertEqual("true", result["site_changed"])
                     self.assertEqual("true", result["build_required"])
 

@@ -4,11 +4,14 @@
 from __future__ import annotations
 
 import argparse
+import codecs
 from fnmatch import fnmatchcase
 import json
+import os
 from pathlib import Path
 import re
 import sys
+from urllib.parse import quote_from_bytes
 
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = json.loads((ROOT / ".github/ci-paths.json").read_text())
@@ -30,6 +33,13 @@ def _is_site_path(path: str) -> bool:
     return path in SITE_FILES or path.startswith(SITE_PREFIXES) or _is_root_public_path(path)
 
 
+def _git_path(value: str) -> str:
+    # Git quotes whole paths and escapes non-ASCII bytes as octal by default.
+    if len(value) >= 2 and value[0] == value[-1] == '"':
+        return os.fsdecode(codecs.escape_decode(os.fsencode(value[1:-1]))[0])
+    return value
+
+
 def _page_permalink(path: str, root: Path) -> str | None:
     source = root / path
     if not source.is_file() or not source.resolve().is_relative_to(root.resolve()):
@@ -44,7 +54,7 @@ def _page_permalink(path: str, root: Path) -> str | None:
         if permalink.startswith("/") and not any(char in permalink for char in (" ", ",", "?", "#")):
             return permalink
     if path.startswith("_projects/"):
-        return f"/research/{source.stem}/"
+        return f"/research/{quote_from_bytes(os.fsencode(source.stem))}/"
     return None
 
 
@@ -93,7 +103,9 @@ def _lighthouse_urls(paths: list[str], added_paths: set[str], root: Path) -> tup
                 source = root / path
                 if not source.is_file():
                     return ALL_LIGHTHOUSE_URLS
-                urls.add(_page_permalink(path, root) or ("/" if path == "index.html" else "/" + path))
+                # Keep filenames inside a single URL in the comma-separated job output.
+                fallback = "/" if path == "index.html" else "/" + quote_from_bytes(os.fsencode(path))
+                urls.add(_page_permalink(path, root) or fallback)
             continue
         if path.startswith(("_bibliography/", "_profiles/", "_news/")):
             for lang in LANGUAGES:
@@ -151,12 +163,17 @@ def main() -> None:
     parser.add_argument("--full", action="store_true", help="Run the full browser/Lighthouse set, including on a scheduled build")
     parser.add_argument("--name-status", action="store_true", help="Read git diff --no-renames --name-status output")
     args = parser.parse_args()
-    paths = sys.stdin.read().splitlines()
+    paths = []
     added_paths = set()
-    if args.name_status:
-        entries = [line.split("\t", 1) for line in paths if line]
-        paths = [path for _, path in entries]
-        added_paths = {path for status, path in entries if status == "A"}
+    for line in sys.stdin:
+        line = line.rstrip("\n")
+        if not line:
+            continue
+        status, value = line.split("\t", 1) if args.name_status else ("", line)
+        path = _git_path(value)
+        paths.append(path)
+        if status == "A":
+            added_paths.add(path)
     for key, value in classify(paths, args.event, full=args.full, added_paths=added_paths).items():
         print(f"{key}={value}")
 

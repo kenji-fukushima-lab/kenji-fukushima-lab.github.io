@@ -507,8 +507,10 @@ measurement does not predict a particular Lighthouse score on another machine.
 ## Audit regression coverage
 
 CI treats moves as deletion plus addition so both old and new paths affect build
-selection. Root visitor HTML receives browser and Lighthouse checks; XML,
-robots.txt, and `google<hex>.html` ownership files retain lightweight validation.
+selection. The classifier reads Git's quoted filenames, including Japanese names,
+from both `git diff --name-status` and `git ls-files`. Root visitor HTML receives
+browser and Lighthouse checks. XML, robots.txt, and `google<hex>.html` ownership
+files retain lightweight validation.
 Selected Lighthouse URLs are also added to the default axe route sweep.
 
 Production builds reject developer documents and test output with
