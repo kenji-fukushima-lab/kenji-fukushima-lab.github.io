@@ -33,19 +33,29 @@
       {% endif %}
     </h3>
     <div class="ncbi-genome-actions">
-      <button type="button" class="btn btn-sm z-depth-0 ncbi-genome-load-btn" data-ncbi-load="{{ viewer_id }}">
+      <button type="button" class="btn btn-sm z-depth-0 ncbi-genome-load-btn" data-ncbi-load="{{ viewer_id }}" aria-controls="{{ viewer_id }}" hidden>
         {% if japanese %}インタラクティブビューアを読み込む{% else %}Load interactive viewer{% endif %}
+        <span class="sr-only">{{ genome.species | escape }}</span>
       </button>
-      <span class="ncbi-genome-status" data-ncbi-error hidden>
-        {% if japanese %}
-          ビューアを読み込めませんでした。上のNCBIリンクをご利用ください。
-        {% else %}
-          Viewer could not be loaded. Please use the NCBI link above.
-        {% endif %}
+      <span class="ncbi-genome-status" role="status">
+        <span data-ncbi-loading hidden>
+          {% if japanese %}ビューアを読み込んでいます…{% else %}Loading viewer…{% endif %}
+        </span>
+        <span data-ncbi-error hidden>
+          {% if japanese %}
+            ビューアを読み込めませんでした。再試行するか、上のNCBIリンクをご利用ください。
+          {% else %}
+            Viewer could not be loaded. Try again or use the NCBI link above.
+          {% endif %}
+        </span>
       </span>
     </div>
-    <div id="{{ viewer_id }}" class="SeqViewerApp" hidden>
-      <a href="?embedded=true&id={{ genome.sequence }}&assm_context={{ genome.assembly }}&appname=kenji_fukushima_lab&noviewheader=true"></a>
+    <div id="{{ viewer_id }}" class="SeqViewerApp" role="region" aria-label="{{ genome.species | escape }}" tabindex="-1" hidden>
+      <a
+        href="?embedded=true&id={{ genome.sequence }}&assm_context={{ genome.assembly }}&appname=kenji_fukushima_lab&noviewheader=true"
+        tabindex="-1"
+        aria-hidden="true"
+      ></a>
     </div>
   </div>
 {% endfor %}

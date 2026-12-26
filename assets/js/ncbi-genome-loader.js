@@ -1,136 +1,79 @@
 (() => {
-  const loadButtons = document.querySelectorAll(".ncbi-genome-load-btn[data-ncbi-load]");
-  if (!loadButtons.length) {
-    return;
-  }
-
   const scriptId = "ncbi-sviewer-script";
   const scriptSrc = "https://www.ncbi.nlm.nih.gov/projects/sviewer/js/sviewer.js";
+  const viewerReady = () => typeof window.SeqView?.App?.findAppByDivId === "function";
   let loadPromise = null;
 
-  const failedDownload = (script, reject) => {
-    script.remove();
-    loadPromise = null;
-    reject(new Error("Failed to load NCBI SeqViewer script"));
-  };
-
+  // Share one deadline across the download and the viewer's asynchronous startup.
   const loadViewerScript = () => {
-    if (loadPromise) {
-      return loadPromise;
-    }
+    if (viewerReady()) return Promise.resolve();
+    if (loadPromise) return loadPromise;
 
     loadPromise = new Promise((resolve, reject) => {
-      const existing = document.getElementById(scriptId);
-      if (existing) {
-        if (existing.dataset.loaded === "true") {
-          resolve();
-          return;
-        }
-
-        existing.addEventListener(
-          "load",
-          () => {
-            existing.dataset.loaded = "true";
-            resolve();
-          },
-          { once: true }
-        );
-        existing.addEventListener("error", () => failedDownload(existing, reject), { once: true });
-        return;
+      const script = document.getElementById(scriptId) || document.createElement("script");
+      const cleanup = () => {
+        window.clearTimeout(timeout);
+        window.clearInterval(poll);
+        script.removeEventListener("error", fail);
+        script.removeEventListener("load", checkReady);
+      };
+      const fail = () => {
+        cleanup();
+        script.remove();
+        reject(new Error("NCBI viewer unavailable"));
+      };
+      const checkReady = () => {
+        if (!viewerReady()) return;
+        cleanup();
+        resolve();
+      };
+      const timeout = window.setTimeout(fail, 15000);
+      const poll = window.setInterval(checkReady, 100);
+      script.addEventListener("error", fail);
+      script.addEventListener("load", checkReady);
+      if (!script.isConnected) {
+        script.id = scriptId;
+        script.src = scriptSrc;
+        script.async = true;
+        document.head.appendChild(script);
       }
-
-      const script = document.createElement("script");
-      script.id = scriptId;
-      script.src = scriptSrc;
-      script.async = true;
-      script.addEventListener(
-        "load",
-        () => {
-          script.dataset.loaded = "true";
-          resolve();
-        },
-        { once: true }
-      );
-      script.addEventListener("error", () => failedDownload(script, reject), { once: true });
-      document.head.appendChild(script);
+    }).finally(() => {
+      loadPromise = null;
     });
-
     return loadPromise;
   };
 
-  const revealViewer = (viewerId) => {
-    const viewer = document.getElementById(viewerId);
-    if (!viewer) {
-      return null;
-    }
+  for (const button of document.querySelectorAll("[data-ncbi-load]")) {
+    const viewer = document.getElementById(button.dataset.ncbiLoad);
+    if (!viewer) continue;
 
-    viewer.hidden = false;
-    return viewer;
-  };
+    const loading = button.parentElement.querySelector("[data-ncbi-loading]");
+    const error = button.parentElement.querySelector("[data-ncbi-error]");
+    button.hidden = false;
+    button.addEventListener("click", async () => {
+      if (!loading.hidden) return;
+      error.hidden = true;
+      loading.hidden = false;
+      button.setAttribute("aria-disabled", "true");
 
-  const waitForSeqViewReady = () =>
-    new Promise((resolve, reject) => {
-      const timeoutMs = 15000;
-      const intervalMs = 100;
-      const start = Date.now();
-
-      const poll = () => {
-        if (window.SeqView && window.SeqView.App && typeof window.SeqView.App.findAppByDivId === "function") {
-          resolve();
-          return;
+      try {
+        // The script can initialize the selected panel itself and needs its dimensions.
+        viewer.hidden = false;
+        await loadViewerScript();
+        const App = window.SeqView.App;
+        if (!App.findAppByDivId(viewer.id)) {
+          const app = new App(viewer.id);
+          app.load();
         }
-
-        if (Date.now() - start > timeoutMs) {
-          reject(new Error("NCBI SeqViewer initialization timed out"));
-          return;
-        }
-
-        window.setTimeout(poll, intervalMs);
-      };
-
-      poll();
-    });
-
-  const ensureViewerLoaded = (viewerId) =>
-    waitForSeqViewReady().then(() => {
-      const existingApp = window.SeqView.App.findAppByDivId(viewerId);
-      if (existingApp) {
-        return;
+        if (document.activeElement === button) viewer.focus();
+        button.remove();
+      } catch {
+        viewer.hidden = true;
+        button.removeAttribute("aria-disabled");
+        error.hidden = false;
+      } finally {
+        loading.hidden = true;
       }
-
-      const app = new window.SeqView.App(viewerId);
-      app.load();
-    });
-
-  for (const button of loadButtons) {
-    const viewerId = (button.dataset.ncbiLoad || "").trim();
-    const fallbackMessage = button.parentElement && button.parentElement.querySelector("[data-ncbi-error]");
-    if (!viewerId) {
-      continue;
-    }
-
-    button.addEventListener("click", () => {
-      const viewer = revealViewer(viewerId);
-      if (!viewer) {
-        return;
-      }
-
-      if (fallbackMessage) {
-        fallbackMessage.hidden = true;
-      }
-
-      button.disabled = true;
-      loadViewerScript()
-        .then(() => ensureViewerLoaded(viewerId))
-        .then(() => {
-          button.remove();
-        })
-        .catch(() => {
-          button.disabled = false;
-          if (fallbackMessage) {
-            fallbackMessage.hidden = false;
-          }
-        });
     });
   }
 })();
