@@ -7,6 +7,7 @@ import argparse
 import sys
 import urllib.parse
 import xml.etree.ElementTree as ET
+from datetime import datetime
 from pathlib import Path
 
 
@@ -23,6 +24,25 @@ def valid_https_url(value: str) -> bool:
         return parsed.scheme == "https" and bool(parsed.hostname) and parsed.port != 0
     except ValueError:
         return False
+
+
+def single_text(element: ET.Element, name: str) -> str:
+    fields = element.findall(f"atom:{name}", ATOM)
+    if len(fields) != 1 or len(fields[0]):
+        return ""
+    return (fields[0].text or "").strip()
+
+
+def revision_time(element: ET.Element, label: str, errors: list[str]) -> datetime | None:
+    value = single_text(element, "updated")
+    try:
+        timestamp = datetime.fromisoformat(value)
+    except ValueError:
+        timestamp = None
+    if timestamp is None or timestamp.tzinfo is None or "T" not in value:
+        errors.append(f"{label} must have exactly one valid <updated> timestamp with a time zone")
+        return None
+    return timestamp
 
 
 def validate_feed(path: Path) -> list[str]:
@@ -46,7 +66,16 @@ def validate_feed(path: Path) -> list[str]:
     elif not valid_https_url(self_links[0]):
         errors.append(f"{path}: invalid self URL")
 
+    # Both localized endpoints share a feed id but have distinct self URLs.
+    if not valid_https_url(single_text(root, "id")):
+        errors.append(f"{path}: expected one HTTPS feed id")
+    updated = revision_time(root, f"{path}: feed", errors)
+    revisions = []
+    seen = set()
     for index, entry in enumerate(root.findall("atom:entry", ATOM), start=1):
+        revision = revision_time(entry, f"{path}: entry {index}", errors)
+        if revision is not None:
+            revisions.append(revision)
         title = " ".join(entry.findtext("atom:title", default="", namespaces=ATOM).split())
         alternate_links = [
             link.get("href", "")
@@ -58,9 +87,18 @@ def validate_feed(path: Path) -> list[str]:
         if len(alternate_links) != 1:
             errors.append(f"{path}: entry {index} must have exactly one alternate link")
             continue
-        if not valid_https_url(alternate_links[0]):
+        url = alternate_links[0]
+        if not valid_https_url(url):
             errors.append(f"{path}: entry {index} has an invalid alternate URL")
+        elif single_text(entry, "id") != url:
+            errors.append(f"{path}: entry {index} must have one id matching its alternate URL")
+        elif url in seen:
+            errors.append(f"{path}: entry {index} has duplicate id {url!r}")
+        else:
+            seen.add(url)
 
+    if not errors and revisions and updated != max(revisions):
+        errors.append(f"{path}: feed <updated> must match the latest entry revision")
     return errors
 
 

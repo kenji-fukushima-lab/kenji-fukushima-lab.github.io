@@ -304,6 +304,11 @@ runner replaces its previous reports. CI additionally checks generated local
 links with Lychee. Passing these validators alone does not claim UI, Lighthouse,
 external-link or live-deployment verification.
 
+The Atom validator checks each feed's HTTPS identity, unique article IDs
+matching their links, and timezone-aware revision dates. For a nonempty feed,
+`updated` must match the latest revision among its entries. The two feed
+endpoints have distinct self links and share the Japanese blog's feed ID.
+
 The sitemap validator expects one URL per generated file. For example,
 `/ja/` and `/ja/index.html` refer to the same page. Use the canonical
 permalink and encode spaces as `%20`. Malformed percent escapes, dot segments,
