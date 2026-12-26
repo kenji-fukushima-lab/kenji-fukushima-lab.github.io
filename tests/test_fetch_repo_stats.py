@@ -1,9 +1,12 @@
 import datetime as dt
+import http.client
 import importlib.util
+import io
 import json
 import pathlib
 import tempfile
 import unittest
+from unittest import mock
 
 
 SCRIPT = pathlib.Path(__file__).parents[1] / ".github" / "scripts" / "fetch_repo_stats.py"
@@ -22,6 +25,60 @@ class FetchRepoStatsTest(unittest.TestCase):
             )
 
             self.assertEqual(["owner/one", "owner/two"], MODULE.parse_repositories(path))
+
+    def test_quoted_and_unindented_names_are_not_dropped_from_the_snapshot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = pathlib.Path(directory) / "repositories.yml"
+            path.write_text("github_repos: # Resources\n- owner/one\n- 'owner/two'\n- \"owner/three\" # note\n")
+            self.assertEqual(["owner/one", "owner/two", "owner/three"], MODULE.parse_repositories(path))
+
+    def test_invalid_name_cannot_silently_replace_the_snapshot_with_a_partial_list(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = pathlib.Path(directory) / "repositories.yml"
+            path.write_text("github_repos:\n  - owner/one\n  - no-owner\n")
+            output = path.with_suffix(".json")
+            output.write_text('{"repositories": {}}')
+            fetcher = mock.Mock()
+            with self.assertRaisesRegex(ValueError, r"repositories.yml:3:.*owner/name"):
+                MODULE.refresh_repository_stats(path, output, fetcher=fetcher)
+            fetcher.assert_not_called()
+            self.assertEqual('{"repositories": {}}', output.read_text())
+
+    def test_truncated_response_retries_and_closes_each_stream(self):
+        broken = mock.Mock()
+        broken.read.side_effect = http.client.IncompleteRead(b"{", 42)
+        complete = io.BytesIO(b'{"stargazers_count": 7}')
+        opener = mock.Mock(side_effect=[broken, complete])
+        sleep = mock.Mock()
+        payload = MODULE.fetch_repository("owner/one", opener=opener, sleep=sleep)
+        self.assertEqual(7, payload["stargazers_count"])
+        sleep.assert_called_once_with(1)
+        broken.close.assert_called_once_with()
+        self.assertTrue(complete.closed)
+
+    def test_invalid_counts_keep_last_good_data_but_real_zeroes_are_fresh(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            config = root / "repositories.yml"
+            config.write_text("github_repos:\n  - owner/one\n")
+            output = root / "stats.json"
+            previous = {"forks_count": 1, "stargazers_count": 42, "open_issues_count": 2, "fetched_at": "previous"}
+            output.write_text(json.dumps({"repositories": {"owner/one": previous}}))
+            zeroes = {"forks_count": 0, "stargazers_count": 0, "open_issues_count": 0}
+            for payload in [
+                {"message": "incomplete response"},
+                {**zeroes, "forks_count": False},
+                {**zeroes, "stargazers_count": None},
+                {**zeroes, "open_issues_count": -1},
+            ]:
+                with self.subTest(payload=payload):
+                    data, failures = MODULE.refresh_repository_stats(config, output, fetcher=mock.Mock(return_value=payload))
+                    self.assertEqual(previous, data["repositories"]["owner/one"])
+                    self.assertEqual(1, len(failures))
+            data, failures = MODULE.refresh_repository_stats(config, output, fetcher=mock.Mock(return_value=zeroes))
+            self.assertEqual([], failures)
+            self.assertEqual(0, data["repositories"]["owner/one"]["stargazers_count"])
+            self.assertEqual(data["generated_at"], data["repositories"]["owner/one"]["fetched_at"])
 
     def test_refresh_normalizes_results_and_keeps_previous_values_on_failure(self):
         now = dt.datetime(2026, 8, 22, 12, 30, tzinfo=dt.timezone.utc)

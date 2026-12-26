@@ -6,20 +6,20 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import datetime as dt
+import http.client
 import json
 import os
 import pathlib
 import re
 import sys
 import time
-import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from typing import Any
 
 
-REPOSITORY_LINE = re.compile(r"^\s*-\s+([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)\s*(?:#.*)?$")
+REPOSITORY_LINE = re.compile(r"""-\s+(['"]?)([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)\1(?:\s+#.*)?""")
 GITHUB_API_VERSION = "2022-11-28"
 MAX_WORKERS = 4
 
@@ -36,18 +36,21 @@ def parse_repositories(path: pathlib.Path) -> list[str]:
     repositories: list[str] = []
     in_github_repos = False
 
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         stripped = line.strip()
         if not in_github_repos:
-            in_github_repos = stripped == "github_repos:"
+            in_github_repos = line.partition("#")[0].rstrip() == "github_repos:"
             continue
 
-        if stripped and not stripped.startswith("#") and not line[:1].isspace():
+        if not stripped or stripped.startswith("#"):
+            continue
+        if not line[0].isspace() and not line.startswith(("- ", "-\t")):
             break
 
-        match = REPOSITORY_LINE.match(line)
-        if match:
-            repositories.append(match.group(1))
+        match = REPOSITORY_LINE.fullmatch(stripped)
+        if not match:
+            raise ValueError(f"{path}:{number}: expected a github_repos list item in owner/name form")
+        repositories.append(match.group(2))
 
     if not repositories:
         raise ValueError(f"No github_repos entries found in {path}")
@@ -63,7 +66,9 @@ def load_previous_stats(path: pathlib.Path) -> dict[str, Any]:
 
 def count_value(payload: dict[str, Any], key: str) -> int:
     value = payload.get(key)
-    return value if isinstance(value, int) and not isinstance(value, bool) else 0
+    if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+        raise ValueError(f"Missing or invalid repository statistic: {key}")
+    return value
 
 
 def normalize_repository(payload: dict[str, Any], fetched_at: str) -> dict[str, Any]:
@@ -108,7 +113,7 @@ def fetch_repository(
             if not isinstance(payload, dict):
                 raise ValueError(f"GitHub returned a non-object payload for {repository}")
             return payload
-        except (OSError, ValueError, json.JSONDecodeError, urllib.error.HTTPError, urllib.error.URLError) as caught:
+        except (OSError, ValueError, http.client.IncompleteRead) as caught:
             error = caught
             if attempt < 2:
                 sleep(2**attempt)
