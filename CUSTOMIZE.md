@@ -165,6 +165,12 @@ layouts, keyboard access, and contrast when changing colors or spacing.
 Build-time CSS processing creates the final stylesheets; see
 [production checks](docs/WORKFLOWS.md#production-and-browser-checks).
 
+The mobile menu runs in [common.js](assets/js/common.js).
+[scripts.liquid](_includes/scripts.liquid) loads jQuery and Bootstrap
+JavaScript only for features that use them. When adding a widget, check its
+dependencies in that template and cover the page with and without the widget
+in [page_scripts_test.rb](test/page_scripts_test.rb).
+
 Use the shared `figure.liquid` include or existing Markdown image conventions.
 Responsive images are generated without upscaling; do not hand-edit `_site`
 or derivative caches. Keep useful visuals inline and supply meaningful alt text.

@@ -76,8 +76,14 @@ test("reading progress follows the scroll range when the blog is filtered and re
   expect(await page.evaluate(() => window.initialLoadHandled)).toBe(true);
 });
 
-test("mobile reading progress works without jQuery and ignores the expanded menu height", async ({ page }) => {
-  await page.route("**/jquery@*/**", (route) => route.abort());
+test("mobile navigation and reading progress do not request jQuery or Bootstrap JavaScript", async ({ page }) => {
+  const errors = [];
+  const dependencies = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.route(/\/(jquery|bootstrap\.bundle)\.min\.js(\?|$)/, (route) => {
+    dependencies.push(route.request().url());
+    return route.abort();
+  });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/people/");
   const toggle = page.locator(".navbar-toggler");
@@ -91,6 +97,8 @@ test("mobile reading progress works without jQuery and ignores the expanded menu
   await expect(page.locator("#navbarNav")).toBeHidden();
   await page.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight));
   await expect.poll(() => page.locator("#progress").evaluate((bar) => bar.position)).toBe(1);
+  expect(dependencies).toEqual([]);
+  expect(errors).toEqual([]);
 });
 
 for (const [prefix, label, institute, progress] of [

@@ -4,7 +4,7 @@ function setupMobileNavigation() {
   const menu = document.getElementById("navbarNav");
   if (!toggle || !menu) return;
 
-  // Bootstrap's collapse plugin is unavailable if the jQuery CDN fails.
+  // Pages with optional Bootstrap widgets already have a collapse handler.
   if (!window.jQuery?.fn?.collapse) {
     toggle.addEventListener("click", () => {
       const expanded = menu.classList.toggle("show");
@@ -63,7 +63,7 @@ window.jQuery?.(function ($) {
   }
 
   // trigger popovers
-  $('[data-toggle="popover"]').popover({
+  $('[data-toggle="popover"]').popover?.({
     trigger: "hover",
   });
 });

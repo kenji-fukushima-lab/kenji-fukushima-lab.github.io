@@ -1,13 +1,32 @@
-<!-- jQuery -->
-<script
-  defer
-  src="{{ site.third_party_libraries.jquery.url.js }}"
-  integrity="{{ site.third_party_libraries.jquery.integrity.js }}"
-  crossorigin="anonymous"
-></script>
+{% comment %}The mobile menu works in common.js. Only optional Bootstrap widgets need the plugin bundle.{% endcomment %}
+{% assign dropdown_pages = site.pages | where: 'dropdown', true %}
+{% assign widget_markup = content | remove: 'data-toggle="tooltip"' %}
+{% assign load_bootstrap = false %}
+{% if site.enable_tooltips or page.toc.sidebar or site.languages.size > 2 or dropdown_pages.size > 0 %}
+  {% assign load_bootstrap = true %}
+{% elsif widget_markup contains 'data-toggle=' or content contains 'data-ride=' or content contains 'data-spy=' or content contains 'data-dismiss=' %}
+  {% assign load_bootstrap = true %}
+{% endif %}
+{% assign load_zoom = false %}
+{% if site.enable_medium_zoom and content contains 'data-zoomable' %}
+  {% assign load_zoom = true %}
+{% endif %}
+{% assign load_chart_blocks = false %}
+{% if page.chart.chartjs and content contains 'language-chartjs' %}
+  {% assign load_chart_blocks = true %}
+{% endif %}
 
-<!-- Bootstrap scripts -->
-<script defer src="{{ '/assets/js/bootstrap.bundle.min.js' | relative_url }}"></script>
+{% if load_bootstrap or load_zoom or load_chart_blocks or content contains 'class="more-authors"' %}
+  <script
+    defer
+    src="{{ site.third_party_libraries.jquery.url.js }}"
+    integrity="{{ site.third_party_libraries.jquery.integrity.js }}"
+    crossorigin="anonymous"
+  ></script>
+{% endif %}
+{% if load_bootstrap %}
+  <script defer src="{{ '/assets/js/bootstrap.bundle.min.js' | relative_url }}"></script>
+{% endif %}
 
 {% if page.chart and page.chart.chartjs %}
   <!-- Chart.js -->
@@ -17,7 +36,7 @@
     integrity="{{ site.third_party_libraries.chartjs.integrity.js }}"
     crossorigin="anonymous"
   ></script>
-  {% if content contains 'language-chartjs' %}
+  {% if load_chart_blocks %}
     <script defer src="{{ '/assets/js/chartjs-setup.js' | relative_url | bust_file_cache }}" type="text/javascript"></script>
   {% endif %}
 {% endif %}
@@ -34,10 +53,10 @@
 
 {% if site.enable_tooltips %}
   <!-- Tooltips -->
-  <script src="{{ '/assets/js/tooltips-setup.js' | relative_url | bust_file_cache }}"></script>
+  <script defer src="{{ '/assets/js/tooltips-setup.js' | relative_url | bust_file_cache }}"></script>
 {% endif %}
 
-{% if site.enable_medium_zoom and content contains 'data-zoomable' %}
+{% if load_zoom %}
   <!-- Medium Zoom JS -->
   <script
     defer
