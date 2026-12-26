@@ -187,6 +187,94 @@ class CreateProfileUpdateFromIssueTests(unittest.TestCase):
                         "https://github.com/user-attachments/assets/profile-video",
                     )
 
+    def submit_photo(self, root, login, photo, name=""):
+        issue = {
+            "number": 18,
+            "html_url": "https://github.com/example/repo/issues/18",
+            "user": {"login": login},
+            "body": (
+                f"### 氏名 / Name\n{name}\n"
+                "### プロフィール写真 / Profile Photo (drag and drop one image, optional)\n"
+                "![Photo](https://github.com/user-attachments/assets/profile-photo)\n"
+            ),
+        }
+        output = {}
+        with (
+            mock.patch.object(MODULE, "REPO_ROOT", root),
+            mock.patch.object(MODULE, "PROFILES_ROOT", root / "_profiles"),
+            mock.patch.object(MODULE, "PROFILE_IMAGES_ROOT", root / "assets/img/people"),
+            mock.patch.object(MODULE, "load_issue_from_event", return_value=issue),
+            mock.patch.object(MODULE.blog_post_automation, "download_attachment", return_value=(photo, "image/png")),
+            mock.patch.object(MODULE, "write_output", side_effect=output.__setitem__),
+        ):
+            self.assertEqual(MODULE.main(), 0)
+        return output
+
+    def test_invalid_photo_leaves_other_profile_fields_untouched(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            profile = root / "_profiles/current_members/author.md"
+            profile.parent.mkdir(parents=True)
+            original = "---\nname: Original\ngithub: author\n---\n"
+            profile.write_text(original)
+            with self.assertRaises(MODULE.InputError):
+                self.submit_photo(root, "author", b"invalid image", "Renamed")
+            self.assertEqual(profile.read_text(), original)
+            self.assertFalse(list((root / "assets/img/people").glob("*")))
+
+    def test_first_photo_after_registration_protects_existing_assets_and_reuses_own_path(self) -> None:
+        for login in ("default", "author"):
+            with self.subTest(login=login), tempfile.TemporaryDirectory() as directory:
+                root = pathlib.Path(directory)
+                profile = root / f"_profiles/current_members/{login}.md"
+                profile.parent.mkdir(parents=True)
+                profile.write_text(
+                    f"---\nname: Original\ngithub: {login}\nimage: people/default.png\nregistration_issue: 23\n---\n"
+                )
+                existing = root / f"assets/img/people/{login}.png"
+                existing.parent.mkdir(parents=True)
+                existing.write_bytes(b"existing image")
+                target = existing.with_name(f"member-registration-23-{login}.png")
+                for color in ("green", "blue"):
+                    buffer = io.BytesIO()
+                    Image.new("RGB", (16, 16), color=color).save(buffer, format="PNG")
+                    output = self.submit_photo(root, login, buffer.getvalue(), "Renamed")
+                    self.assertIn(target.relative_to(root).as_posix(), output["add_paths"])
+                    self.assertEqual(output["pr_body"].count("- Profile photo"), 1)
+                    self.assertEqual(existing.read_bytes(), b"existing image")
+                    self.assertEqual(MODULE.read_profile_data(profile)["image"], f"people/{target.name}")
+                    self.assertEqual(MODULE.read_profile_data(profile)["name"], "Renamed")
+                with self.assertRaisesRegex(MODULE.InputError, "No profile fields changed"):
+                    self.submit_photo(root, login, buffer.getvalue())
+
+    def test_unterminated_profile_is_rejected_before_saving_a_photo(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            profile = root / "_profiles/current_members/author.md"
+            profile.parent.mkdir(parents=True)
+            profile.write_text("---\nname: Original\ngithub: author\n")
+            buffer = io.BytesIO()
+            Image.new("RGB", (16, 16), color="green").save(buffer, format="PNG")
+            with self.assertRaisesRegex(MODULE.InputError, "closing front matter delimiter"):
+                self.submit_photo(root, "author", buffer.getvalue())
+            self.assertFalse(list((root / "assets/img/people").glob("*")))
+
+    def test_first_photo_for_legacy_profile_skips_occupied_filenames(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            profile = root / "_profiles/current_members/author.md"
+            profile.parent.mkdir(parents=True)
+            profile.write_text("---\nname: Original\ngithub: author\n---\nBody\n")
+            images = root / "assets/img/people"
+            images.mkdir(parents=True)
+            (images / "author.png").write_bytes(b"occupied")
+            buffer = io.BytesIO()
+            Image.new("RGB", (16, 16), color="green").save(buffer, format="PNG")
+            self.submit_photo(root, "author", buffer.getvalue())
+            self.assertEqual((images / "author.png").read_bytes(), b"occupied")
+            self.assertTrue((images / "author-2.png").is_file())
+            self.assertTrue(profile.read_text().endswith("image: people/author-2.png\n---\nBody\n"))
+
     def test_main_converts_webp_photo_only_update_and_outputs_add_paths(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             repo_root = pathlib.Path(tmpdir)

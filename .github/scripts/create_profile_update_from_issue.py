@@ -240,15 +240,21 @@ def format_yaml_scalar(key: str, value: str) -> str:
   return value
 
 
-def read_profile_data(profile_path: pathlib.Path) -> Dict[str, str]:
-  lines = profile_path.read_text(encoding="utf-8").splitlines()
+def read_profile_lines(profile_path: pathlib.Path) -> Tuple[List[str], int]:
+  lines = profile_path.read_text(encoding="utf-8").splitlines(keepends=True)
   if not lines or lines[0].strip() != "---":
     raise InputError(f"{profile_path} does not start with valid front matter.")
 
+  for index in range(1, len(lines)):
+    if lines[index].strip() == "---":
+      return lines, index
+  raise InputError(f"{profile_path} is missing the closing front matter delimiter.")
+
+
+def read_profile_data(profile_path: pathlib.Path) -> Dict[str, str]:
+  lines, end_index = read_profile_lines(profile_path)
   data: Dict[str, str] = {}
-  for line in lines[1:]:
-    if line.strip() == "---":
-      break
+  for line in lines[1:end_index]:
     match = FRONT_MATTER_LINE_PATTERN.match(line)
     if not match:
       continue
@@ -452,18 +458,7 @@ def format_front_matter_line(indent: str, key: str, value: str, comment: str, ne
 
 
 def apply_updates(profile_path: pathlib.Path, updates: Dict[str, str]) -> List[str]:
-  lines = profile_path.read_text(encoding="utf-8").splitlines(keepends=True)
-  if not lines or lines[0].strip() != "---":
-    raise InputError(f"{profile_path} does not start with valid front matter.")
-
-  end_index = None
-  for index in range(1, len(lines)):
-    if lines[index].strip() == "---":
-      end_index = index
-      break
-  if end_index is None:
-    raise InputError(f"{profile_path} is missing the closing front matter delimiter.")
-
+  lines, end_index = read_profile_lines(profile_path)
   front_matter_lines = lines[1:end_index]
   updated_lines: List[str] = []
   seen_keys = set()
@@ -493,70 +488,16 @@ def apply_updates(profile_path: pathlib.Path, updates: Dict[str, str]) -> List[s
     )
     changed_fields.append(key)
 
-  for field in EDITABLE_FIELDS:
-    if field not in updates or field in seen_keys:
+  for field, value in updates.items():
+    if field in seen_keys or not value:
       continue
-    if updates[field] == "":
-      continue
-    updated_lines.append(format_front_matter_line("", field, updates[field], "", "\n"))
+    updated_lines.append(format_front_matter_line("", field, value, "", "\n"))
     changed_fields.append(field)
 
-  updated_content = "".join([lines[0], *updated_lines, *lines[end_index:]])
-  profile_path.write_text(updated_content, encoding="utf-8")
+  if changed_fields:
+    updated_content = "".join([lines[0], *updated_lines, *lines[end_index:]])
+    profile_path.write_text(updated_content, encoding="utf-8")
   return changed_fields
-
-
-def apply_single_front_matter_update(profile_path: pathlib.Path, key: str, value: str) -> bool:
-  lines = profile_path.read_text(encoding="utf-8").splitlines(keepends=True)
-  if not lines or lines[0].strip() != "---":
-    raise InputError(f"{profile_path} does not start with valid front matter.")
-
-  end_index = None
-  for index in range(1, len(lines)):
-    if lines[index].strip() == "---":
-      end_index = index
-      break
-  if end_index is None:
-    raise InputError(f"{profile_path} is missing the closing front matter delimiter.")
-
-  front_matter_lines = lines[1:end_index]
-  updated_lines: List[str] = []
-  changed = False
-  found = False
-
-  for line in front_matter_lines:
-    match = FRONT_MATTER_LINE_PATTERN.match(line)
-    if not match:
-      updated_lines.append(line)
-      continue
-
-    current_key = match.group("key")
-    if current_key != key:
-      updated_lines.append(line)
-      continue
-
-    found = True
-    current_value, comment = split_value_and_comment(match.group("rest"))
-    current_value = unquote_yaml_scalar(current_value)
-    if current_value == value:
-      updated_lines.append(line)
-      continue
-
-    updated_lines.append(
-      format_front_matter_line(match.group("indent"), current_key, value, comment, match.group("newline") or "\n")
-    )
-    changed = True
-
-  if not found:
-    updated_lines.append(format_front_matter_line("", key, value, "", "\n"))
-    changed = True
-
-  if not changed:
-    return False
-
-  updated_content = "".join([lines[0], *updated_lines, *lines[end_index:]])
-  profile_path.write_text(updated_content, encoding="utf-8")
-  return True
 
 
 def extract_profile_photo_source(sections: Dict[str, str]) -> Tuple[str, str] | None:
@@ -595,8 +536,18 @@ def choose_profile_photo_stem(profile_path: pathlib.Path, profile_data: Dict[str
   current_image = profile_data.get("image", "").strip()
   if current_image:
     current_path = pathlib.PurePosixPath(current_image)
-    if len(current_path.parts) == 2 and current_path.parts[0] == "people" and current_path.stem and current_path.stem != "default":
+    if len(current_path.parts) == 2 and current_path.parts[0] == "people" and current_path.stem.lower() != "default":
       return current_path.stem
+
+  # A member may submit their first photo long after registration.
+  issue_number = profile_data.get("registration_issue", "")
+  if re.fullmatch(r"[1-9][0-9]*", issue_number):
+    stem = f"member-registration-{issue_number}-{profile_path.stem}"
+    if any(PROFILE_IMAGES_ROOT.glob(f"{stem}.*")):
+      raise InputError("The registration photo filename already exists. Ask Kenji to review the existing asset.")
+    return stem
+  if profile_path.stem.lower() == "default":
+    return "profile-default"
   return profile_path.stem
 
 
@@ -682,8 +633,7 @@ def save_profile_photo_attachment(
   profile_data: Dict[str, str],
   source_url: str,
 ) -> Tuple[str, str, List[str], bool]:
-  PROFILE_IMAGES_ROOT.mkdir(parents=True, exist_ok=True)
-
+  stem = choose_profile_photo_stem(profile_path, profile_data)
   warnings: List[str] = []
   try:
     data, content_type = blog_post_automation.download_attachment(source_url)
@@ -698,11 +648,15 @@ def save_profile_photo_attachment(
   except Exception as exc:
     raise InputError(f"Failed to download or process the profile photo: {source_url} ({exc})") from exc
 
-  stem = choose_profile_photo_stem(profile_path, profile_data)
-  filename = f"{stem}{extension}"
-  output_path = PROFILE_IMAGES_ROOT / filename
+  PROFILE_IMAGES_ROOT.mkdir(parents=True, exist_ok=True)
+  output_path = PROFILE_IMAGES_ROOT / f"{stem}{extension}"
+  # A legacy filename or a change of format can collide with another asset.
+  suffix = 2
+  while output_path.exists() and f"people/{output_path.name}" != profile_data.get("image"):
+    output_path = PROFILE_IMAGES_ROOT / f"{stem}-{suffix}{extension}"
+    suffix += 1
   relative_asset_path = output_path.relative_to(REPO_ROOT).as_posix()
-  profile_image_value = f"people/{filename}"
+  profile_image_value = f"people/{output_path.name}"
 
   previous_bytes = output_path.read_bytes() if output_path.exists() else None
   file_changed = previous_bytes != data
@@ -757,22 +711,24 @@ def main() -> int:
   if not updates and profile_photo_source is None:
     raise InputError(NO_UPDATES_PROVIDED_MESSAGE)
 
-  changed_fields: List[str] = []
-  if updates:
-    changed_fields.extend(apply_updates(profile_path, updates))
-
   photo_asset_path = ""
+  photo_file_changed = False
   photo_warnings: List[str] = []
   if profile_photo_source is not None:
-    relative_photo_asset_path, profile_image_value, photo_warnings, photo_file_changed = save_profile_photo_attachment(
+    photo_asset_path, profile_image_value, photo_warnings, photo_file_changed = save_profile_photo_attachment(
       profile_path,
       profile_data,
       profile_photo_source[0],
     )
-    image_field_changed = apply_single_front_matter_update(profile_path, "image", profile_image_value)
-    if photo_file_changed or image_field_changed:
-      changed_fields.append("profile_photo")
-      photo_asset_path = relative_photo_asset_path
+    updates["image"] = profile_image_value
+
+  # Validate the attachment before writing any of the submitted fields.
+  changed_keys = apply_updates(profile_path, updates)
+  changed_fields = [key for key in changed_keys if key != "image"]
+  if photo_file_changed or "image" in changed_keys:
+    changed_fields.append("profile_photo")
+  else:
+    photo_asset_path = ""
 
   if not changed_fields:
     raise InputError(NO_PROFILE_FIELDS_CHANGED_MESSAGE)

@@ -43,11 +43,12 @@ Registration creates `_profiles/current_members/<github-username>.md` from the
 existing profile template and normalizes link fields using the existing updater.
 It refuses existing usernames or filenames. Optional photos use the existing
 attachment validation, conversion, and image budget, under `assets/img/people/`.
-Registration photos use `member-registration-<issue>-<github-username>.<extension>`
-so account names cannot overwrite existing members' photos or the default image.
-An existing registration asset is rejected. Invalid photo inputs leave no partial
-member record; the completed profile is installed with one atomic rename.
-Existing profile fields and the update form retain their formats and behavior.
+The first photo uses `member-registration-<issue>-<github-username>.<extension>`
+whether submitted at registration or later through the profile update form.
+The first upload rejects an existing registration asset and preserves the default
+image and other members' photos. Invalid photos leave the member record unchanged,
+including any name or link edits submitted at the same time. Registration installs
+the completed profile with one atomic rename.
 
 New metadata is `publish_on`, `registration_issue`, `registration_approved_by`, and
 `registration_approval_comment`. Issue fields cannot choose these approval values.

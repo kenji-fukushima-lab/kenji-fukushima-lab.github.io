@@ -79,9 +79,12 @@ def main() -> int:
     # cannot set the publication approval or select an arbitrary file path.
     paths = [profile_path.relative_to(profiles.REPO_ROOT).as_posix()]
     warnings = []
-    photo_stem = f"member-registration-{issue['number']}-{username.lower()}"
-    if photo_source and any(profiles.PROFILE_IMAGES_ROOT.glob(f"{photo_stem}.*")):
-        raise profiles.InputError("The registration photo filename already exists. Ask Kenji to review the existing asset.")
+    updates.update({
+        "publish_on": publish_on,
+        "registration_issue": str(issue["number"]),
+        "registration_approved_by": APPROVER,
+        "registration_approval_comment": str(comment["id"]),
+    })
 
     template = profiles.PROFILES_ROOT / "template" / "template.md"
     profile_path.parent.mkdir(parents=True, exist_ok=True)
@@ -91,23 +94,12 @@ def main() -> int:
         staged_profile = pathlib.Path(directory) / profile_path.name
         staged_profile.write_text(template.read_text(encoding="utf-8"), encoding="utf-8")
         profiles.apply_updates(staged_profile, updates)
-        for key, value in {
-            "publish_on": publish_on,
-            "registration_issue": str(issue["number"]),
-            "registration_approved_by": APPROVER,
-            "registration_approval_comment": str(comment["id"]),
-        }.items():
-            profiles.apply_single_front_matter_update(staged_profile, key, value)
 
         if photo_source:
-            photo_data = profiles.read_profile_data(staged_profile)
-            # Isolate registration assets even for accounts named "default" or
-            # whose username matches an existing member's photo filename.
-            photo_data["image"] = f"people/{photo_stem}.png"
             asset, image, warnings, _changed = profiles.save_profile_photo_attachment(
-                staged_profile, photo_data, photo_source[0]
+                staged_profile, updates, photo_source[0]
             )
-            profiles.apply_single_front_matter_update(staged_profile, "image", image)
+            profiles.apply_updates(staged_profile, {"image": image})
             paths.append(asset)
         staged_profile.replace(profile_path)
 
