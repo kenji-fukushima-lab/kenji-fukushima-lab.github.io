@@ -55,10 +55,35 @@ class BuildMetadataCacheTest < Minitest::Test
     generator.define_singleton_method(:fetch_archive_video_ids) { calls += 1; raise 'offline' }
     site = OpenStruct.new(data: {}, active_lang: 'en-us', default_lang: 'en-us')
     generator.generate(site)
+    english = site.data['outreach'].dup
     site.active_lang = 'ja'
     site.data = {}
     generator.generate(site)
     assert_equal Outreach::YoutubeArchiveVideosGenerator::FALLBACK_VIDEO_IDS, site.data['outreach']['radio_archive_latest_video_ids']
+    assert_equal english, site.data['outreach']
     assert_equal 1, calls
+  end
+
+  def test_radio_archive_excludes_lectures_and_duplicates_before_limiting_results
+    videos = [
+      ['diSNh5Ym_Dk', '遺伝学講座・みしま2025'],
+      ['invalid-id!', 'きゅんです！サイエンス'],
+      ['aaaaaaaaaaa', 'きゅんです！サイエンス'],
+      ['aaaaaaaaaaa', 'きゅんです！サイエンス'],
+      ['bbbbbbbbbbb', 'きゅんです!サイエンス'],
+      ['ccccccccccc', 'きゅんです！サイエンス'],
+      ['ddddddddddd', 'きゅんです！サイエンス']
+    ]
+    sections = videos.map do |id, title|
+      runs = [{'text' => title[0, 5]}, {'text' => title[5..]}]
+      video = {'videoRenderer' => {'videoId' => id, 'title' => {'runs' => runs}}}
+      {'itemSectionRenderer' => {'contents' => [video]}}
+    end
+    tab = {'expandableTabRenderer' => {'content' => {'sectionListRenderer' => {'contents' => sections}}}}
+    data = {'contents' => {'twoColumnBrowseResultsRenderer' => {'tabs' => [{}, tab]}}}
+    page = "<script>var ytInitialData = #{JSON.generate(data)};</script>"
+    generator = Outreach::YoutubeArchiveVideosGenerator.new
+    assert_equal %w[aaaaaaaaaaa bbbbbbbbbbb ccccccccccc], generator.send(:radio_video_ids, page)
+    assert_empty generator.send(:radio_video_ids, '<html>Unavailable</html>')
   end
 end
