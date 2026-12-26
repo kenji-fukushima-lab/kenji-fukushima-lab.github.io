@@ -71,6 +71,41 @@ class ResponsiveImagesTest < Minitest::Test
     assert_equal [240, 480, 640], ResponsiveImageManifest.requested_widths(1000, [240, 480, 640])
   end
 
+  def test_conflicting_image_destinations_fail_before_writing_any_derivative
+    ['plant.jpg', 'plant-240.webp'].each do |other|
+      Dir.mktmpdir('image-conflict') do |dir|
+        folder = File.join(dir, 'assets/img')
+        FileUtils.mkdir_p(folder)
+        system('convert', '-size', '320x100', 'xc:white', File.join(folder, 'first.png'), exception: true)
+        system('convert', '-size', '320x100', 'xc:green', File.join(folder, 'plant.png'), exception: true)
+        system('convert', '-size', '320x100', 'xc:blue', File.join(folder, other), exception: true)
+        site = image_site(dir)
+        error = assert_raises(Jekyll::Errors::FatalException) do
+          Dir.chdir(dir) { JekyllImagemagick::ImageGenerator.new.generate(site) }
+        end
+        assert_includes error.message, 'assets/img/plant-240.webp'
+        assert_includes error.message, 'assets/img/plant.png'
+        assert_includes error.message, "assets/img/#{other}"
+        assert_empty Dir.glob(File.join(site.dest, '**/*.webp'))
+      end
+    end
+  end
+
+  def test_matching_filenames_in_different_folders_have_separate_derivatives
+    Dir.mktmpdir('separate-images') do |dir|
+      site = image_site(dir)
+      %w[posts people].each do |folder|
+        path = File.join(dir, 'assets/img', folder, 'plant.png')
+        FileUtils.mkdir_p(File.dirname(path))
+        system('convert', '-size', '110x52', 'xc:green', path, exception: true)
+      end
+      Dir.chdir(dir) { JekyllImagemagick::ImageGenerator.new.generate(site) }
+      %w[posts people].each do |folder|
+        assert File.file?(File.join(site.dest, 'assets/img', folder, 'plant-240.webp'))
+      end
+    end
+  end
+
   def test_failed_conversion_cannot_reuse_or_cache_a_stale_derivative
     Dir.mktmpdir('failed-image-conversion') do |dir|
       input = File.join(dir, 'source.png')
@@ -93,7 +128,7 @@ class ResponsiveImagesTest < Minitest::Test
   def image_site(dir, baseurl: '')
     Jekyll::Site.new(Jekyll.configuration(
       'source' => dir, 'destination' => File.join(dir, '_site'), 'plugins_dir' => [], 'plugins' => [], 'baseurl' => baseurl,
-      'imagemagick' => { 'enabled' => true, 'input_directories' => ['assets/img/'], 'input_formats' => ['.png'],
+      'imagemagick' => { 'enabled' => true, 'input_directories' => ['assets/img/'], 'input_formats' => %w[.png .jpg .webp],
                         'output_formats' => { 'webp' => '-quality 80' }, 'widths' => [240, 480, 640] }
     ))
   end

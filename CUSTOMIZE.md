@@ -178,6 +178,9 @@ and `right` filenames from `assets/img/projects/` and localized `left_alt` and
 `right_alt`. Keep its `sizes` hint in sync with the column widths in `join.css`.
 Responsive images are generated without upscaling; do not hand-edit `_site`
 or derivative caches. Keep useful visuals inline and supply meaningful alt text.
+Give images in the same folder distinct names before the extension. For
+example, `plant.jpg` and `plant.png` both generate `plant-240.webp`. The build
+stops if two images share an output or if a generated file matches an original.
 
 Jekyll's exclusion key is `exclude`, not `excludes`. Add entries to the existing
 list in `_config.yml` rather than replacing it. Exclusion only affects the built

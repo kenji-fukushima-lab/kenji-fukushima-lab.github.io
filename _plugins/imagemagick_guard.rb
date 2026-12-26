@@ -37,7 +37,7 @@ module SingleLocaleImageGenerator
 
   def compute_transformations(site, files, formats, edges)
     ResponsiveImageManifest.prime_dimensions(files)
-    files.flat_map do |file|
+    transformations = files.flat_map do |file|
       dimensions = ResponsiveImageManifest.dimensions(file)
       raise Jekyll::Errors::FatalException, "Cannot read image dimensions: #{file}" unless dimensions
 
@@ -45,6 +45,19 @@ module SingleLocaleImageGenerator
       widths << 0 if edges.include?(0)
       super(site, [file], formats, widths)
     end
+
+    # Reserve originals as well as derivatives before any conversions. Two
+    # different photos can share a generated path and still pass width checks.
+    owners = files.to_h { |file| [file.delete_prefix(site.source), file] }
+    transformations.each do |input, output, _edge|
+      path = output.delete_prefix(site.dest)
+      if (other = owners[path])
+        raise Jekyll::Errors::FatalException,
+              "Conflicting image destination #{path} for #{other} and #{input}. Rename one of the source images."
+      end
+      owners[path] = input
+    end
+    transformations
   end
 
   # Check content fingerprints, not only timestamps in _site. Replacing an image
