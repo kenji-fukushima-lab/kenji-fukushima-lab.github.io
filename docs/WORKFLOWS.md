@@ -459,6 +459,9 @@ Resources renders GitHub statistics at build time. Graph data URLs use content
 hashes that ignore the generation timestamp.
 Crossref uses four workers and eight-second timeouts. Successful counts,
 including zero, persist for 24 hours. Failures defer retries for one minute.
+Selecting the Crossref sort again after that interval retries failed requests.
+The badge displays a dash for a missing value and uses the same count as the
+sort when a value is available. The status reports incomplete updates.
 Unavailable local storage still permits in-memory caching and normal operation.
 The Apps Script request handler reads date and expiry columns first, then
 fetches the range of eligible records under the existing script lock.

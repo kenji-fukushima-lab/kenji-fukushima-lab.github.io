@@ -4,9 +4,9 @@
 {% if entry.doi and entry.doi != '' and entry.doi != '{}' %}
   {% assign doi_value = entry.doi | normalize_doi %}
 {% endif %}
-{% assign crossref_count = 0 %}
+{% assign crossref_count = null %}
 {% if doi_value != '' and site.data.citation_badges and site.data.citation_badges.crossref_counts %}
-  {% assign crossref_count = site.data.citation_badges.crossref_counts[doi_value] | default: 0 %}
+  {% assign crossref_count = site.data.citation_badges.crossref_counts[doi_value] %}
 {% endif %}
 {% assign dimensions_count = 0 %}
 {% if doi_value != '' and site.data.citation_badges and site.data.citation_badges.dimensions_counts %}
@@ -102,9 +102,9 @@
   data-corresponding="{{ corresponding_authors | escape }}"
   data-co-first="{{ cofirst_authors | escape }}"
   data-lab-members="{{ lab_member_values | escape }}"
-  data-crossref-count="{{ crossref_count }}"
+  data-crossref-count="{{ crossref_count | default: 0 }}"
   data-dimensions-count="{{ dimensions_count }}"
-  data-citation-count="{{ crossref_count }}"
+  data-citation-count="{{ crossref_count | default: 0 }}"
   data-altmetric-score="{{ altmetric_count }}"
   data-doi="{{ doi_value | downcase | escape }}"
 >
@@ -559,7 +559,7 @@
           {% if entry_has_crossref_badge %}
             <span class="citation-badge citation-badge-crossref">
               <span class="citation-badge-source">Crossref</span>
-              <span class="citation-badge-count">{{ crossref_count }}</span>
+              <span class="citation-badge-count">{{ crossref_count | default: '—' }}</span>
             </span>
           {% endif %}
           {% if site.enable_publication_badges.dimensions and entry_has_dimensions_badge %}

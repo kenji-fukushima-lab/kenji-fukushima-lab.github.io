@@ -58,6 +58,8 @@ const i18n = {
   badgeError: isJapanesePage ? "外部バッジの読み込みに失敗しました。" : "Failed to load external badges.",
   citationHydrating: isJapanesePage ? "被引用数を更新中..." : "Refreshing citation counts...",
   citationHydrated: isJapanesePage ? "被引用数を更新しました。" : "Citation counts refreshed.",
+  citationCached: isJapanesePage ? "保存済みの被引用数を表示しています。" : "Showing saved citation counts.",
+  citationUnavailable: isJapanesePage ? "取得できなかった被引用数があります。" : "Some citation counts could not be retrieved.",
   leadRoleLabel: isJapanesePage ? "(共)筆頭または(共)責任著者に研究室メンバーを含む" : "Lab members among (co-)first or (co-)corresponding authors",
   otherRoleLabel: isJapanesePage ? "それ以外" : "Other",
   paperCountAxisLabel: isJapanesePage ? "論文数" : "Number of publications",
@@ -214,7 +216,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let altmetricRefreshTimerId = null;
   let altmetricRefreshAttempts = 0;
   let altmetricCallbackHooked = false;
-  let citationHydrationStarted = false;
+  let citationStatus = "";
   let citationSeedPromise = null;
   let citationHydrationPromise = null;
   let inputDebounceId = null;
@@ -222,16 +224,15 @@ document.addEventListener("DOMContentLoaded", () => {
   let chartsReadyAttempts = 0;
   let charts = { byYear: null };
 
-  if (!hasExternalAltmetricEmbeds) {
-    if (badgeLoadButton) badgeLoadButton.style.display = "none";
-    if (badgeStatusNode) badgeStatusNode.style.display = "none";
-  }
+  if (!hasExternalAltmetricEmbeds && badgeLoadButton) badgeLoadButton.style.display = "none";
 
-  const setBadgeStatus = (status, forceText = "") => {
+  const setBadgeStatus = (status) => {
     badgeState = status;
     if (!badgeStatusNode) return;
-    if (forceText) {
-      badgeStatusNode.textContent = forceText;
+    const message = isCrossrefCitationSort(currentSort) && citationStatus;
+    badgeStatusNode.hidden = !hasExternalAltmetricEmbeds && !message;
+    if (message) {
+      badgeStatusNode.textContent = message;
       return;
     }
     if (status === "loading") badgeStatusNode.textContent = i18n.badgeLoading;
@@ -560,6 +561,23 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   };
 
+  const updateCitationCount = (entry, count) => {
+    if (count < entry.citationCount) return false;
+    const changed = count > entry.citationCount;
+    if (changed) {
+      entry.citationCount = count;
+      entry.publicationEntry.dataset.crossrefCount = count;
+      entry.publicationEntry.dataset.citationCount = count;
+    } else if (count !== 0) return false;
+    // A confirmed zero replaces the dash used for an unknown count.
+    const badge = entry.publicationEntry.querySelector(".citation-badge-crossref .citation-badge-count");
+    if (badge && badge.textContent !== String(count)) {
+      badge.textContent = count;
+      entry.searchText = normalize(entry.listItem.textContent);
+    }
+    return changed;
+  };
+
   const seedCitationCountsFromStatic = () => {
     if (citationSeedPromise) return citationSeedPromise;
     citationSeedPromise = fetch("/assets/data/citation-counts.json", { cache: "no-store" })
@@ -571,11 +589,9 @@ document.addEventListener("DOMContentLoaded", () => {
         entries.forEach((entry) => {
           const key = normalizeDoi(entry.doi);
           if (!key) return;
-          const staticCount = parseNumber(counts[key]);
-          if (staticCount > entry.citationCount) {
-            entry.citationCount = staticCount;
-            hasUpdate = true;
-          }
+          const staticCount = counts[key];
+          if (!Number.isSafeInteger(staticCount) || staticCount < 0) return;
+          if (updateCitationCount(entry, staticCount)) hasUpdate = true;
         });
         if (hasUpdate && isCrossrefCitationSort(currentSort)) {
           applyFiltersAndRender();
@@ -759,7 +775,7 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const value = citationCache.get(doi) || JSON.parse(window.localStorage.getItem(`crossref-count:v1:${doi}`) || "null");
       if (!value || !Number.isFinite(value.expiresAt) || value.expiresAt > Date.now() + 24 * 60 * 60_000) return null;
-      if (value.count !== null && (!Number.isInteger(value.count) || value.count < 0)) return null;
+      if (value.count !== null && (!Number.isSafeInteger(value.count) || value.count < 0)) return null;
       return value;
     } catch {
       return citationCache.get(doi) || null;
@@ -790,8 +806,8 @@ document.addEventListener("DOMContentLoaded", () => {
         });
         if (!response.ok) throw new Error(`Crossref returned ${response.status}`);
         const payload = await response.json();
-        const count = Number.parseInt(payload?.message?.["is-referenced-by-count"], 10);
-        if (!Number.isFinite(count) || count < 0) throw new Error("Crossref count is missing");
+        const count = payload?.message?.["is-referenced-by-count"];
+        if (!Number.isSafeInteger(count) || count < 0) throw new Error("Invalid Crossref count");
         writeCitationCache(doi, count);
         return count;
       })();
@@ -808,16 +824,22 @@ document.addEventListener("DOMContentLoaded", () => {
     if (citationHydrationPromise) return citationHydrationPromise;
     citationHydrationPromise = (async () => {
       await seedCitationCountsFromStatic();
+      let failed = false;
       const candidates = entries.filter((entry) => {
         if (!entry.doi) return false;
         const cached = readCitationCache(entry.doi);
-        if (cached && cached.count !== null) entry.citationCount = Math.max(entry.citationCount, cached.count);
-        if (cached && cached.expiresAt > Date.now()) return false;
+        if (cached && cached.count !== null) updateCitationCount(entry, cached.count);
+        if (cached && cached.expiresAt > Date.now()) {
+          if (cached.count === null) failed = true;
+          return false;
+        }
         return Boolean(cached) || entry.citationCount <= 0;
       });
-      if (!candidates.length) return;
       let cursor = 0;
-      setBadgeStatus(badgeState, i18n.citationHydrating);
+      if (candidates.length) {
+        citationStatus = i18n.citationHydrating;
+        setBadgeStatus(badgeState);
+      }
       await Promise.all(
         Array.from({ length: Math.min(4, candidates.length) }, async () => {
           while (cursor < candidates.length) {
@@ -825,23 +847,17 @@ document.addEventListener("DOMContentLoaded", () => {
             cursor += 1;
             const target = candidates[currentIndex];
             try {
-              let nextCount = target.citationCount;
-              const crossrefCount = await fetchCrossrefCitationCount(target.doi);
-              if (Number.isFinite(crossrefCount) && crossrefCount > nextCount) {
-                nextCount = crossrefCount;
-              }
-
-              if (nextCount > target.citationCount) {
-                target.citationCount = nextCount;
-              }
+              updateCitationCount(target, await fetchCrossrefCitationCount(target.doi));
             } catch {
-              // Ignore individual DOI fetch failures and continue.
+              failed = true;
             }
           }
         })
       );
+      citationStatus = failed ? i18n.citationUnavailable : candidates.length ? i18n.citationHydrated : i18n.citationCached;
+      setBadgeStatus(badgeState);
     })().finally(() => {
-      setBadgeStatus(badgeState, i18n.citationHydrated);
+      citationHydrationPromise = null;
     });
     return citationHydrationPromise;
   };
@@ -855,6 +871,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const filtered = entries.filter((entry) => matchesFilters(entry, searchTerm, filters));
     const sorted = sortEntries(filtered);
 
+    if (currentSort !== lastRenderedSort) setBadgeStatus(badgeState);
     const resultsChanged =
       currentSort !== lastRenderedSort ||
       sorted.length !== lastRenderedEntries.length ||
@@ -946,18 +963,9 @@ document.addEventListener("DOMContentLoaded", () => {
       applyFiltersAndRender();
 
       if (isCrossrefCitationSort(currentSort)) {
-        seedCitationCountsFromStatic().finally(() => {
+        hydrateCitationCounts().then(() => {
           if (isCrossrefCitationSort(currentSort)) applyFiltersAndRender();
         });
-        if (!citationHydrationStarted) {
-          citationHydrationStarted = true;
-          hydrateCitationCounts();
-        }
-        if (citationHydrationPromise) {
-          citationHydrationPromise.finally(() => {
-            if (isCrossrefCitationSort(currentSort)) applyFiltersAndRender();
-          });
-        }
       } else if (currentSort === "altmetric" && hasExternalAltmetricEmbeds && badgeState !== "loaded") {
         loadExternalBadges().finally(() => {
           if (currentSort === "altmetric") applyFiltersAndRender();
