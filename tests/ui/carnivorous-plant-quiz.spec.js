@@ -1,3 +1,4 @@
+const AxeBuilder = require("@axe-core/playwright").default;
 const { test, expect } = require("@playwright/test");
 
 async function mockQuestions(page, limit = 10) {
@@ -39,6 +40,31 @@ test(`quiz moves keyboard focus through questions and results at ${pathname}`, a
 });
 
 const failurePath = "/carnivorous-plant-quiz/";
+test.describe("dark quiz", () => {
+  test.use({ colorScheme: "dark" });
+
+  test("correct and incorrect answers provide accessible feedback", async ({ page }) => {
+    await mockQuestions(page, 2);
+    await page.goto(failurePath);
+    await page.locator("[data-cp-start]").click();
+    const choices = page.getByRole("group", { name: "Scientific name options" });
+    const feedback = page.locator("[data-cp-feedback]");
+    await expect(feedback).toHaveRole("status");
+    for (const correct of [true, false]) {
+      if (correct) {
+        await choices.locator('[data-choice="Drosera fixture1"]').click();
+      } else {
+        await choices.locator('button:not([data-choice="Drosera fixture2"])').first().click();
+      }
+      await expect(feedback).toContainText(correct ? "Correct" : "Incorrect");
+      const results = await new AxeBuilder({ page }).include("[data-cp-stage]").analyze();
+      expect(results.violations.map((violation) => ({ id: violation.id, targets: violation.nodes.map((node) => node.target) }))).toEqual([]);
+      await page.locator("[data-cp-next]").click();
+    }
+    await expect(page.getByRole("group", { name: "Share your result on social media" })).toBeVisible();
+  });
+});
+
 test(`quiz identifies an incomplete run after photo loading fails at ${failurePath}`, async ({ page }) => {
   await mockQuestions(page, 2);
   await page.goto(failurePath);

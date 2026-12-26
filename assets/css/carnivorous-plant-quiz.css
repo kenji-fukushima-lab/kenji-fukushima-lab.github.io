@@ -10,6 +10,11 @@
   margin-top: 0.5rem;
 }
 
+html[data-theme="dark"] .cp-quiz-page {
+  --cp-correct: #70dba4;
+  --cp-wrong: #ff9696;
+}
+
 .cp-quiz-intro,
 .cp-quiz-panel {
   border: 1px solid var(--cp-border);
@@ -140,6 +145,8 @@
 
 .cp-quiz-attribution a {
   color: var(--global-theme-color);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
 }
 
 .cp-quiz-choices {

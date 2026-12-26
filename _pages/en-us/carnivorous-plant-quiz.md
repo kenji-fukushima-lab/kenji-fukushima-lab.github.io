@@ -22,7 +22,7 @@ nav: false
     </p>
   </section>
 
-  <section class="cp-quiz-panel" aria-live="polite">
+  <section class="cp-quiz-panel">
     <div class="cp-quiz-toolbar">
       <div>
         <p class="cp-quiz-kicker">10 questions</p>
@@ -48,9 +48,9 @@ nav: false
 
       <div class="cp-quiz-attribution" data-cp-attribution></div>
 
-      <div class="cp-quiz-choices" data-cp-choices aria-label="Scientific name options"></div>
+      <div class="cp-quiz-choices" data-cp-choices role="group" aria-label="Scientific name options"></div>
 
-      <div class="cp-quiz-feedback" data-cp-feedback></div>
+      <div class="cp-quiz-feedback" data-cp-feedback role="status"></div>
 
       <button class="cp-quiz-command cp-quiz-next" type="button" data-cp-next hidden>
         <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
@@ -68,7 +68,7 @@ nav: false
           <span>Try again</span>
         </button>
       </div>
-      <div class="cp-quiz-share" aria-label="Share your result on social media">
+      <div class="cp-quiz-share" role="group" aria-label="Share your result on social media">
         <p class="cp-quiz-share-title">Share your result</p>
         <textarea class="cp-quiz-share-text" data-cp-share-text rows="2" readonly aria-label="Post text"></textarea>
         <div class="cp-quiz-share-links">
