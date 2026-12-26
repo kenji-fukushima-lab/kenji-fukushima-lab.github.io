@@ -265,8 +265,10 @@ Build before browser checks and always run `npm run css:purge` if Jekyll was
 invoked directly. `css:purge` accepts an optional positional output directory after `--` and
 defaults to `_site`; it does not read `SITE_DIRECTORY`. The CSS step keeps dynamic JavaScript states and original
 stylesheet ordering, then writes content-hashed variants for page families.
-Run it after Jekyll; rerunning the CSS step on the same output is safe. Do not
-edit or commit `_site`.
+Run it after Jekyll. The CSS step expects a generated `index.html` and the three
+base stylesheets. It treats the directory name literally and refuses to rewrite
+symlinked HTML or CSS. You can rerun it on the same output. Do not edit or
+commit `_site`.
 
 ### Isolated production output
 

@@ -15,7 +15,9 @@ async function filesBelow(directory) {
   const nested = await Promise.all(
     entries.map((entry) => {
       const file = path.join(directory, entry.name);
-      return entry.isDirectory() ? filesBelow(file) : [file];
+      if (entry.isSymbolicLink() && /\.(html|css)$/.test(entry.name)) throw new Error(`Refusing to rewrite symlink: ${file}`);
+      if (entry.isDirectory()) return filesBelow(file);
+      return entry.isFile() ? [file] : [];
     })
   );
   return nested.flat();
@@ -31,16 +33,22 @@ function pageFamily(relativePath) {
 async function main() {
   const site = path.resolve(process.argv[2] || "_site");
   const cssDirectory = path.join(site, "assets/css");
-  for (const file of await fs.readdir(cssDirectory)) {
-    if (/\.page-[a-f0-9]{16}\.css$/.test(file)) await fs.unlink(path.join(cssDirectory, file));
+  if (!(await fs.lstat(path.join(site, "index.html"))).isFile()) throw new Error(`Expected a generated index.html in ${site}.`);
+  const files = await filesBelow(site);
+  const stylesheets = files.filter((file) => path.dirname(file) === cssDirectory && !path.basename(file).startsWith(".") && file.endsWith(".css"));
+  for (const name of BASE_STYLES) {
+    if (!stylesheets.includes(path.join(cssDirectory, name))) {
+      throw new Error(`Missing ${name} in ${cssDirectory}. Build the site before purging CSS.`);
+    }
   }
+  const previous = new Set(stylesheets.filter((file) => /\.page-[a-f0-9]{16}\.css$/.test(file)));
 
   // Extract each source once, sharing the tokens between the whole-site pass
   // and the page-family passes. Do not retain a joined copy of every script.
   const scriptTokens = new Set();
   const globalTokens = new Set();
   const groups = new Map();
-  for (const file of await filesBelow(site)) {
+  for (const file of files) {
     const relative = path.relative(site, file);
     const script = file.endsWith(".js");
     const page = file.endsWith(".html") && !relative.startsWith(`assets${path.sep}`);
@@ -67,7 +75,8 @@ async function main() {
     ...config,
     content: [{ raw: "", extension: "html" }],
     defaultExtractor: () => [...globalTokens],
-    css: [path.join(cssDirectory, "*.css")],
+    // PurgeCSS treats every string path as a glob, including the destination.
+    css: stylesheets.filter((file) => !previous.has(file)).map((name) => ({ name, raw: readFileSync(name, "utf8") })),
   });
   for (const result of globalResults) await fs.writeFile(result.file, result.css);
   const styles = globalResults.filter((result) => BASE_STYLES.has(path.basename(result.file)));
@@ -106,6 +115,9 @@ async function main() {
       );
       if (html !== page.html) await fs.writeFile(page.file, html);
     }
+  }
+  for (const file of previous) {
+    if (!generated.has(path.basename(file))) await fs.unlink(file);
   }
   console.log(`Purged CSS for ${groups.size} page families; wrote ${generated.size} content-hashed stylesheets.`);
 }
