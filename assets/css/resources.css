@@ -50,6 +50,40 @@
   text-underline-offset: 0.16em;
 }
 
+/* Let the linked logo span the repository name and description. */
+.resources-content .repo-with-logo {
+  position: relative;
+  min-height: 56px;
+  padding-inline-start: 66px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+}
+
+.repo-with-logo .repo-logo {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  border-radius: 6px;
+}
+
+.repo-with-logo .repo-compact-title {
+  max-width: 100%;
+}
+
+.repo-with-logo .repo-compact-name,
+.repo-with-logo .repo-compact-about {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  flex: 0 1 auto;
+}
+
+.resources-content .repo-compact-badges {
+  flex-shrink: 0;
+}
+
 .resources-content .repo-compact-about {
   color: color-mix(in srgb, var(--global-text-color) 84%, var(--global-bg-color));
 }

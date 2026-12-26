@@ -99,17 +99,52 @@ test.describe("resources and research page smoke tests", () => {
   });
 
   for (const pathname of ["/resources/", "/ja/resources/"]) {
+    test(`shows local repository logos and keeps a fallback at ${pathname}`, async ({ page }) => {
+      await page.goto(pathname, { waitUntil: "domcontentloaded" });
+      for (const repo of ["aioi", "mintx", "csubst"]) {
+        await expect(page.locator(`[data-repo-repository="kfuku52/${repo}"] .repo-logo`)).toHaveCount(1);
+      }
+      await expect(page.locator('[data-repo-repository="kfuku52/kfl1ou"]')).toHaveCount(0);
+      await expect(page.locator('[data-repo-repository="mkrg01/permucn"] .repo-compact-title svg')).toBeVisible();
+      const branded = page.locator('[data-repo-repository^="kfuku52/"]');
+      const logos = branded.locator(".repo-compact-title img.repo-logo");
+      await expect(logos).toHaveCount(await branded.count());
+      await logos.evaluateAll((images) =>
+        Promise.all(
+          images.map((image) => {
+            image.loading = "eager";
+            return image.decode();
+          })
+        )
+      );
+      expect(
+        await logos.evaluateAll((images) =>
+          images.every((image) => {
+            const repo = image.closest("[data-repo-repository]").dataset.repoRepository;
+            return (
+              new URL(image.src).pathname === `/assets/repository-logos/${repo}.webp` &&
+              image.alt === "" &&
+              image.naturalWidth === image.naturalHeight &&
+              image.width === 56 &&
+              image.height === 56
+            );
+          })
+        )
+      ).toBe(true);
+    });
+
     test(`renders build-time GitHub statistics without API requests at ${pathname}`, async ({ page }) => {
       const requests = [];
       page.on("request", (request) => {
         if (request.url().startsWith("https://api.github.com/repos/")) requests.push(request.url());
       });
       await page.goto(pathname);
-      const firstRepo = page.locator(".repo-compact").first();
-      await expect(firstRepo.locator(".repo-compact-stat-label")).toHaveText(["Stars", "Forks", "Last push"]);
-      await expect(firstRepo.locator(".repo-compact-about")).not.toBeEmpty();
-      await expect(firstRepo.locator(".repo-compact-stat-stars .repo-compact-stat-value")).toHaveText(/^\d+$/);
-      await expect(firstRepo.locator(".repo-compact-stat-commits .repo-compact-stat-value")).toHaveText(/^\d{4}-\d{2}-\d{2}$/);
+      // The checked-in statistics snapshot may predate newly listed repositories.
+      const knownRepo = page.locator('[data-repo-repository="kfuku52/csubst"]');
+      await expect(knownRepo.locator(".repo-compact-stat-label")).toHaveText(["Stars", "Forks", "Last push"]);
+      await expect(knownRepo.locator(".repo-compact-about")).not.toBeEmpty();
+      await expect(knownRepo.locator(".repo-compact-stat-stars .repo-compact-stat-value")).toHaveText(/^\d+$/);
+      await expect(knownRepo.locator(".repo-compact-stat-commits .repo-compact-stat-value")).toHaveText(/^\d{4}-\d{2}-\d{2}$/);
       await expect(page.locator('[data-repo-repository="kfuku52/csubst"] a[data-analytics-label="repository_commits"]')).toHaveAttribute(
         "href",
         "https://github.com/kfuku52/csubst/commits"
@@ -157,10 +192,11 @@ test.describe("resources and research page smoke tests", () => {
   });
 });
 
-// Exercise the narrowest layout and the tablet breakpoint across both languages.
+// Cover the narrowest layout, the tablet breakpoint and side-by-side desktop badges.
 for (const [pathname, width] of [
   ["/ja/resources/", 320],
   ["/resources/", 768],
+  ["/ja/resources/", 1280],
 ]) {
   test(`repository names are alphabetized and badges fit ${pathname} at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
@@ -169,7 +205,7 @@ for (const [pathname, width] of [
     await expect(page.locator(".repo-compact-name")).toHaveText(REPOSITORIES.map((name) => name.toLowerCase()).toSorted(), { ignoreCase: true });
     await page.evaluate(() => document.fonts.ready);
     const overflow = await page.evaluate(() => {
-      const outside = [...document.querySelectorAll(".repo-compact-name, .repo-compact-badges > a")]
+      const outside = [...document.querySelectorAll(".repo-logo, .repo-compact-name, .repo-compact-badges > a")]
         .filter((element) => {
           const bounds = element.getBoundingClientRect();
           const card = element.closest(".repo-compact").getBoundingClientRect();
