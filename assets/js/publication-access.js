@@ -15,7 +15,7 @@
       startedAtInput.value = String(Date.now());
     }
     dialog.showModal();
-    const firstInput = dialog.querySelector('input[name="name"]');
+    const firstInput = dialog.querySelector('input[name="email"]');
     if (firstInput instanceof HTMLInputElement) {
       firstInput.focus();
     }
@@ -39,6 +39,7 @@
   });
 
   if (form instanceof HTMLFormElement) {
+    dialog.addEventListener("close", () => form.reset());
     form.addEventListener("submit", () => {
       window.setTimeout(() => dialog.close(), 0);
     });

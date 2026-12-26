@@ -40,6 +40,21 @@ test.describe("responsive image proportions", () => {
     expect(dimensions.height).toBeLessThan(400);
   });
 
+  test("loads enough pixels for the wide Cephalotus comparison", async ({ page }) => {
+    await page.goto("/research/1_project/");
+    const comparison = page.locator('img[src$="/cephalotus_heterophylly.jpg"]');
+    await comparison.scrollIntoViewIfNeeded();
+    const { pixels, width } = await comparison.evaluate(async (image) => {
+      await image.decode();
+      // An image with srcset reports a density-adjusted naturalWidth.
+      const source = new Image();
+      source.src = image.currentSrc;
+      await source.decode();
+      return { pixels: source.naturalWidth, width: image.getBoundingClientRect().width };
+    });
+    expect(pixels).toBeGreaterThanOrEqual(width);
+  });
+
   test("retains intentional square thumbnail crops", async ({ page }) => {
     await page.goto("/outreach/");
 

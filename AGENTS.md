@@ -1,48 +1,58 @@
-<!-- BEGIN KF AGENT POLICY: source=https://github.com/kfuku52/kf-agent-policy; version=13; sha256=c4e693d554caf8e11446521ca3b75656028ab8adc226283eb9de400e044941cf -->
+<!-- BEGIN KF AGENT POLICY: source=https://github.com/kfuku52/kf-agent-policy; version=15; sha256=5b1ab97e403fd5da6de89933816e78c124a0d6d6cfc52d395f8639cf4d33824d -->
 # Common agent policy
 
-Repository-specific instructions override these defaults.
+Repository-specific instructions refine or override these defaults.
 
-- Follow the user's task scope within higher-priority instructions and execution
-  permissions. Complete implementation through affected verification and a result
-  report; a plan or investigation ends with its requested deliverable. Continue
-  authorized work without repeated approval; identify actual blocking boundaries.
-- Inspect the worktree and preserve unrelated changes. Refresh remote information
-  when needed; do not merge, rebase, or switch branches merely to inspect it.
-- Prefer the default branch when starting work without an established branch.
-  Preserve an existing task branch; follow explicit user branch instructions.
-  Never create or switch branches solely for a commit, push, release, or PR.
-- Change or recommend branch protection only when explicitly asked. Honor explicit
-  repository-specific direct-push exceptions; otherwise report a rejected push
-  without bypassing protection or inventing a branch or PR.
-- Prefer the simplest design that meets established requirements. Avoid
-  complexity for speculative needs; extract helpers when they improve clarity
-  or enable reuse.
-- Unpublished implementation details may be redesigned; preserve existing public
-  APIs, file formats, and saved-data compatibility unless a breaking change is
-  authorized. Update affected producers, consumers, tests, examples, and docs.
-- Validate untrusted input at the responsible boundary; rely on established
-  invariants internally. Revalidate when mutation or a new trust boundary
-  invalidates those guarantees. Add runtime checks only for an established
-  requirement or a concrete failure the normal operation would otherwise miss.
-  Use the least costly effective check. Reserve full-file scans, checksums, and
-  audit records for cases that require them. Keep one-off audits out of routine runs.
-- Fix verified root causes; do not hide failures with fallbacks or weaker checks.
-  Document unavoidable workarounds and their removal conditions.
-- Read relevant docs and run the repository's check entrypoint for the change and
-  phase. Verify affected behavior; report checks run and omitted. Repeat or broaden
-  successful checks only for new changes, failures, or unresolved concerns.
-- For library metadata, require demonstrated incompatibility for exact pins or
-  upper bounds; keep reproducibility locks separate.
-- When editing READMEs, keep them concise with useful visuals inline; put extended
-  guides in linked documentation.
-- For GitHub push/release work, use `prepare-github-push` in `.agents/skills/`.
-  Local-only commits need no version bump; GitHub pushes require one.
-- Optimize bottlenecks in RAM usage or CPU time whenever found. For software
-  performance work, use `benchmark-performance` in `.agents/skills/`.
-  Performance claims require comparable measurements and equivalent output.
-- For GitHub Actions edits, use `optimize-github-actions` in `.agents/skills/`.
-  Preserve required coverage; never run untrusted PR code on self-hosted runners.
+## Goal and deliverables
+
+Identify the requested outcome, deliverables and observable acceptance criteria.
+Use relevant examples and contracts to choose a check that could fail. For a review,
+investigation or plan, deliver that analysis. For implementation, keep working
+through verification within the authorized scope. Resolve routine choices
+without asking for approval of intermediate steps.
+
+## Execution and verification
+
+- Choose the simplest approach that meets the criteria. For long work, check
+  progress against them and resume unfinished items after interruptions.
+- Exercise affected behavior in the actual target. Use the repository's checks
+  for the change and phase. On failure, diagnose the cause, correct it within
+  scope and rerun affected checks. Change approach if progress stalls. Never
+  weaken checks or hide errors to get a pass.
+- If a decision, permission or dependency blocks one part, finish independent
+  work. Verify the outcome of an uncertain external write before retrying.
+  Stop at verified completion, an explicit limit or a concrete blocker
+  with no authorized way forward.
+- Finish by checking each deliverable and reviewing the diff. Report results,
+  evidence and any unmet criteria, including skipped checks and blockers.
+
+## Document editing
+
+In Word and similar editors, use the application's default user name for new
+tracked changes and comments, with configured initials as-is where supported,
+unless explicitly directed otherwise. Never guess missing values or use the
+assistant's name as a fallback. Preserve attribution for the original creator
+and existing reviewers. Verify attribution in the saved document.
+
+## Repository constraints
+
+- Inspect the worktree and preserve unrelated edits. Keep the task branch or
+  use the default branch for new work unless directed otherwise.
+- Preserve public APIs, formats and saved data unless a breaking change is
+  authorized. Update affected consumers, tests and docs together.
+- Validate at trust boundaries and after relevant mutation. Reuse internal
+  guarantees. Add runtime checks for concrete failure modes or requirements.
+  Keep one-off audits out of normal runs.
+- Require demonstrated incompatibility for library pins or upper bounds.
+  Keep reproducibility locks separate.
+
+Use the matching skill in `.agents/skills/` for the work in scope.
+
+| Work | Skill | Acceptance |
+| --- | --- | --- |
+| GitHub push or release | `prepare-github-push` | Version bumped for push, protections and scope preserved |
+| Software performance | `benchmark-performance` | Comparable measurements and equivalent results |
+| GitHub Actions | `optimize-github-actions` | Required coverage retained, no untrusted PR code on self-hosted runners |
 <!-- END KF AGENT POLICY -->
 
 # Repository-specific policy
@@ -55,9 +65,9 @@ Repository-specific instructions override these defaults.
 
 ## Start here
 
-- Read [CONTRIBUTING.md](CONTRIBUTING.md), then the relevant section of
-  [INSTALL.md](INSTALL.md) for setup and [docs/WORKFLOWS.md](docs/WORKFLOWS.md#local-development)
-  for checks. All documented commands run from the repository root.
+- Use [CONTRIBUTING.md](CONTRIBUTING.md) for contributions, [INSTALL.md](INSTALL.md)
+  for setup and [WORKFLOWS](docs/WORKFLOWS.md#local-development) for checks.
+  Run commands from the repository root.
 - This is a bilingual Jekyll website, not a scientific analysis pipeline.
   [CUSTOMIZE.md](CUSTOMIZE.md) maps content and its conventions. Rendering starts
   in `_layouts/` and `_includes/`; `_plugins/` owns build-time behavior;
@@ -81,11 +91,8 @@ Repository-specific instructions override these defaults.
 - `npm run build` produces production `_site`; `npm run test:ui` and
   `npm run test:lighthouse` consume it. Use the documented isolated-build recipe
   when a development watcher or existing output must be preserved.
-- Monitor remote CI every 300 seconds by default, or every 600 seconds for
-  long-running builds and test suites. Use one watcher per run and avoid duplicate
-  status queries while it is active. Temporarily shorten the interval only during
-  active failure diagnosis, then restore the normal cadence. See
-  [Monitoring remote CI](docs/WORKFLOWS.md#monitoring-remote-ci).
+- For remote CI use one watcher and follow the
+  [monitoring intervals](docs/WORKFLOWS.md#monitoring-remote-ci).
 
 ## Preserve site contracts
 

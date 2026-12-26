@@ -103,12 +103,12 @@ At the protein level, the idea is even more tractable: we can introduce mutation
 
 ## Genomics
 
-<div class="project-media-split">
+<div class="project-media-split" data-media-layout="half">
   <div class="project-media-split__body" markdown="1">
 The vast amount of information encoded in genomes provides crucial clues to the origin and biology of organisms. Producing whole-genome sequences, predicting gene structures, and inferring gene function are important groundwork for making biological discoveries from genomic data. By combining long-read sequencing platforms such as PacBio and Oxford Nanopore with Hi-C, we can obtain chromosome-scale genome assemblies. Generating the sequence data requires molecular biology, and much of the downstream analysis relies on bioinformatics.
   </div>
   <div class="project-media-split__media">
-    <img src="/assets/img/projects/plant-gene-from-herbs-leaves-generative-ai_small.jpg" alt="Genomics" width="300"/>
+    {% include research_figure.liquid id="nepenthes_genome" alt="Chromosomes are arranged around the circle. The blue track shows gene density and the six inner tracks show the distributions of different types of repeats." caption="Distribution of genes and repetitive sequences across the chromosomes of <i>Nepenthes gracilis</i>." %}
   </div>
 </div>
 

@@ -1,0 +1,25 @@
+{% assign figure = site.data.research_figures[include.id] %}
+{% assign image_url = figure.image | prepend: '/assets/img/projects/' | relative_url %}
+<figure class="text-center mb-0">
+  <a href="{{ image_url }}" title="{% if site.active_lang == 'ja' %}図を拡大して表示{% else %}View full-size figure{% endif %}">
+    <img class="img-fluid" src="{{ image_url }}" width="{{ figure.width }}" loading="lazy" alt="{{ include.alt | escape }}">
+  </a>
+  <figcaption class="caption mb-0">
+    {% if include.caption -%}
+      {{- include.caption -}}
+      <br>
+    {% endif %}
+    <a href="https://doi.org/{{ figure.doi }}">
+      {{- figure.source | escape }}, {{ figure.figure_label | default: 'Fig.' | escape }}&nbsp;{{ figure.panel -}}
+    </a>
+    · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
+    {% if figure.photo %}
+      <br>
+      {% if site.active_lang == 'ja' -%}
+        捕虫葉の写真は<a href="https://doi.org/{{ figure.photo_doi }}">{{ figure.photo }}</a>より
+      {%- else -%}
+        Pitcher photograph from <a href="https://doi.org/{{ figure.photo_doi }}">{{ figure.photo }}</a>
+      {%- endif %}
+    {% endif %}
+  </figcaption>
+</figure>

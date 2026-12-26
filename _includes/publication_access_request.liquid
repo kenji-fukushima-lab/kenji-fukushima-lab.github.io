@@ -11,27 +11,28 @@
     </p>
     <h2 id="publication-access-title">
       {% if publication_access_is_ja %}
-        論文PDFの閲覧申請
+        論文の入手方法
       {% else %}
-        Request access to publication files
+        How to access our publications
       {% endif %}
     </h2>
     <p>
       {% if publication_access_is_ja %}
-        当研究室では、<a
+        各論文の「無料全文」や「PREPRINT」は申請なしで読めます。<a
           href="https://researchmap.jp/kenji_fukushima/published_papers?lang=ja&amp;limit=100"
           target="_blank"
           rel="external noopener noreferrer"
           >researchmap</a
-        >に論文のパスワード付きPDFコピーをアーカイブしています。これらのファイルへのアクセスを希望する方は、フォームから申請してください。
+        >のパスワード付きPDFを閲覧する場合のみ、申請してください。
       {% else %}
-        We archive password-protected PDF copies of our publications on
+        You can read papers marked “Free full text” or “PREPRINT” without applying. Only password-protected PDFs on
         <a
           href="https://researchmap.jp/kenji_fukushima/published_papers?lang=en&amp;limit=100"
           target="_blank"
           rel="external noopener noreferrer"
           >researchmap</a
-        >. Those wishing to access these files are asked to complete the form and verify their email address.
+        >
+        require email verification.
       {% endif %}
     </p>
   </div>
@@ -75,31 +76,26 @@
     action="{{ publication_access_config.web_app_url }}"
     method="post"
     target="_blank"
-    rel="noopener"
+    rel="noopener noreferrer"
     data-publication-access-form
   >
     <input name="form_started_at" type="hidden" value="" data-publication-access-started-at>
 
     <label>
       <span>
-        {%- if publication_access_is_ja %}氏名{% else %}Full name{% endif -%}
-      </span>
-      <input name="name" type="text" autocomplete="name" minlength="2" maxlength="120" required>
-    </label>
-
-    <label>
-      <span>
-        {%- if publication_access_is_ja %}所属{% else %}Affiliation{% endif -%}
-      </span>
-      <input name="affiliation" type="text" autocomplete="organization" minlength="2" maxlength="200" required>
-    </label>
-
-    <label>
-      <span>
         {%- if publication_access_is_ja %}メールアドレス{% else %}Email address{% endif -%}
       </span>
-      <input name="email" type="email" autocomplete="email" maxlength="254" required>
+      <input name="email" type="email" autocomplete="email" maxlength="254" required aria-describedby="publication-access-privacy">
     </label>
+
+    <p class="publication-access-form-note" id="publication-access-privacy">
+      {% if publication_access_is_ja %}
+        メールアドレスは確認メールの送信と重複申請の防止にのみ使用し、申請履歴には保存しません。重複確認用の識別子は日本時間の日付が変わると無効になり、自動削除されます。
+      {% else %}
+        We use your email address only to send a verification link and prevent duplicate requests. We do not store your address in a request log. The
+        duplicate check uses a temporary code that expires at midnight in Japan and is automatically deleted.
+      {% endif %}
+    </p>
 
     <label class="publication-access-honeypot" aria-hidden="true">
       <span>Website</span>
@@ -119,9 +115,9 @@
 
     <p class="publication-access-form-note">
       {% if publication_access_is_ja %}
-        送信後に届く英語のメールを開き、24時間以内にメールアドレスを確認してください。
+        確認メールのリンクを24時間以内に開き、「パスワードを表示」を押してください。表示は1回限りです。
       {% else %}
-        After submitting, open the verification email and confirm your address within 24 hours.
+        Open the link in your email and select “Show password” within 24 hours. You can view the password only once.
       {% endif %}
     </p>
 
