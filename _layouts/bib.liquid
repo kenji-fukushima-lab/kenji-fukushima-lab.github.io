@@ -363,151 +363,132 @@
       {{ entry.note | strip }}
     </div>
 
-    <!-- Links/Buttons -->
+    <!-- Links and disclosure buttons -->
+    {% assign bib_labels = site.data[site.active_lang].strings.bibliography %}
+    {% assign detail_key = entry.key | escape %}
+    {% assign embed_video = false %}
+    {% if entry.video
+      and site.enable_video_embedding
+      and entry.video != ''
+      and entry.video != '{}'
+      and site.enable_video_embedding != ''
+      and site.enable_video_embedding != '{}'
+    %}
+      {% assign embed_video = true %}
+    {% endif %}
     <div class="links">
-      {% if entry.award %}
-        <a class="award btn btn-sm z-depth-0" role="button">
-          {%- if entry.award_name %}{{ entry.award_name }}{% else %}{{ site.data[site.active_lang].strings.bibliography.awarded }}{% endif -%}
-        </a>
+      {% if entry.award and entry.award != '' and entry.award != '{}' %}
+        <button type="button" class="award btn btn-sm z-depth-0" aria-expanded="false" aria-controls="pub-award-{{ detail_key }}">
+          {%- if entry.award_name %}{{ entry.award_name }}{% else %}{{ bib_labels.awarded }}{% endif -%}
+        </button>
       {% endif %}
       {% if entry.abstract and entry.abstract != '' and entry.abstract != '{}' %}
-        <a class="abstract btn btn-sm z-depth-0" role="button">{{ site.data[site.active_lang].strings.bibliography.abstract }}</a>
+        <button type="button" class="abstract btn btn-sm z-depth-0" aria-expanded="false" aria-controls="pub-abstract-{{ detail_key }}">
+          {{ bib_labels.abstract }}
+        </button>
       {% endif %}
       {% if doi_value != '' %}
-        <a href="https://doi.org/{{ doi_value }}" class="btn btn-sm z-depth-0" role="button">DOI</a>
+        <a href="https://doi.org/{{ doi_value }}" class="btn btn-sm z-depth-0">DOI</a>
       {% endif %}
       {% if entry.arxiv and entry.arxiv != '' and entry.arxiv != '{}' %}
-        <a href="http://arxiv.org/abs/{{ entry.arxiv }}" class="btn btn-sm z-depth-0" role="button">arXiv</a>
+        <a href="http://arxiv.org/abs/{{ entry.arxiv }}" class="btn btn-sm z-depth-0">arXiv</a>
       {% endif %}
 
       {% if entry.url and entry.url != '' and entry.url != '{}' %}
-        <a href="{{ entry.url }}" class="btn btn-sm z-depth-0" role="button">URL</a>
+        <a href="{{ entry.url }}" class="btn btn-sm z-depth-0">URL</a>
       {% endif %}
       {% if entry.preprint and entry.preprint != '' and entry.preprint != '{}' %}
-        <a href="{{ entry.preprint }}" class="btn btn-sm z-depth-0" role="button">PREPRINT</a>
+        <a href="{{ entry.preprint }}" class="btn btn-sm z-depth-0">{{ bib_labels.preprint }}</a>
       {% endif %}
       {% if entry.pmid and entry.pmid != '' and entry.pmid != '{}' %}
-        <a href="https://pubmed.ncbi.nlm.nih.gov/{{ entry.pmid }}" class="btn btn-sm z-depth-0" role="button">PUBMED</a>
+        <a href="https://pubmed.ncbi.nlm.nih.gov/{{ entry.pmid }}" class="btn btn-sm z-depth-0">PUBMED</a>
       {% endif %}
-      {% comment %}
-        [added at 2025.5.22] below block is replaced for a multiple feature button function
-              {% if entry.correction and entry.correction != '' and entry.correction != '{}' %}
-                <a href="{{ entry.correction }}" class="btn btn-sm z-depth-0" role="button">CORRECTION</a>
-              {% endif %}
-      {% endcomment %}
       {% if entry.correction %}
         {% assign corrections = entry.correction | split: ',' %}
         {% for url in corrections %}
           {% assign url_clean = url | strip %}
           {% if url_clean != '' and url_clean != '{}' %}
-            <a href="{{ url_clean }}" class="btn btn-sm z-depth-0" role="button">CORRECTION</a>
+            <a href="{{ url_clean }}" class="btn btn-sm z-depth-0">{{ bib_labels.correction }}</a>
           {% endif %}
         {% endfor %}
       {% endif %}
 
       {% if entry.bibtex_show and entry.bibtex_show != '' and entry.bibtex_show != '{}' %}
-        <a class="bibtex btn btn-sm z-depth-0" role="button">Bib</a>
+        <button type="button" class="bibtex btn btn-sm z-depth-0" aria-expanded="false" aria-controls="pub-bibtex-{{ detail_key }}">BibTeX</button>
       {% endif %}
       {% if entry.html and entry.html != '' and entry.html != '{}' %}
         {% if entry.html contains '://' %}
-          <a href="{{ entry.html }}" class="btn btn-sm z-depth-0" role="button">HTML</a>
+          <a href="{{ entry.html }}" class="btn btn-sm z-depth-0">HTML</a>
         {% else %}
-          <a href="{{ entry.html | prepend: '/assets/html/' | relative_url }}" class="btn btn-sm z-depth-0" role="button">HTML</a>
+          <a href="{{ entry.html | prepend: '/assets/html/' | relative_url }}" class="btn btn-sm z-depth-0">HTML</a>
         {% endif %}
       {% endif %}
       {% if entry.pdf and entry.pdf != '' and entry.pdf != '{}' %}
         {% if entry.pdf contains '://' %}
-          <a href="{{ entry.pdf }}" class="btn btn-sm z-depth-0" role="button">PDF</a>
+          <a href="{{ entry.pdf }}" class="btn btn-sm z-depth-0">PDF</a>
         {% else %}
-          <a href="{{ entry.pdf | prepend: '/assets/pdf/' | relative_url }}" class="btn btn-sm z-depth-0" role="button">PDF</a>
+          <a href="{{ entry.pdf | prepend: '/assets/pdf/' | relative_url }}" class="btn btn-sm z-depth-0">PDF</a>
         {% endif %}
       {% endif %}
       {% if entry.supp and entry.supp != '' and entry.supp != '{}' %}
         {% if entry.supp contains '://' %}
-          <a href="{{ entry.supp }}" class="btn btn-sm z-depth-0" role="button">{{ site.data[site.active_lang].strings.bibliography.supp }}</a>
+          <a href="{{ entry.supp }}" class="btn btn-sm z-depth-0">{{ bib_labels.supp }}</a>
         {% else %}
-          <a href="{{ entry.supp | prepend: '/assets/pdf/' | relative_url }}" class="btn btn-sm z-depth-0" role="button">
-            {{ site.data[site.active_lang].strings.bibliography.supp }}
+          <a href="{{ entry.supp | prepend: '/assets/pdf/' | relative_url }}" class="btn btn-sm z-depth-0">
+            {{ bib_labels.supp }}
           </a>
         {% endif %}
       {% endif %}
-      {% if entry.video
-        and site.enable_video_embedding
-        and entry.video != ''
-        and entry.video != '{}'
-        and site.enable_video_embedding != ''
-        and site.enable_video_embedding != '{}'
-      %}
-        <a class="abstract btn btn-sm z-depth-0" role="button">{{ site.data[site.active_lang].strings.bibliography.video }}</a>
+      {% if embed_video %}
+        <button type="button" class="video btn btn-sm z-depth-0" aria-expanded="false" aria-controls="pub-video-{{ detail_key }}">
+          {{ bib_labels.video }}
+        </button>
       {% elsif entry.video and entry.video != '' and entry.video != '{}' %}
-        <a href="{{ entry.video }}" class="btn btn-sm z-depth-0" role="button">{{ site.data[site.active_lang].strings.bibliography.video }}</a>
+        <a href="{{ entry.video }}" class="btn btn-sm z-depth-0">{{ bib_labels.video }}</a>
       {% endif %}
       {% if entry.blog and entry.blog != '' and entry.blog != '{}' %}
-        <a href="{{ entry.blog }}" class="btn btn-sm z-depth-0" role="button">{{ site.data[site.active_lang].strings.bibliography.blog }}</a>
+        <a href="{{ entry.blog }}" class="btn btn-sm z-depth-0">{{ bib_labels.blog }}</a>
       {% endif %}
       {% if entry.code and entry.code != '' and entry.code != '{}' %}
-        <a href="{{ entry.code }}" class="btn btn-sm z-depth-0" role="button">{{ site.data[site.active_lang].strings.bibliography.code }}</a>
+        <a href="{{ entry.code }}" class="btn btn-sm z-depth-0">{{ bib_labels.code }}</a>
       {% endif %}
       {% if entry.poster and entry.poster != '' and entry.poster != '{}' %}
         {% if entry.poster contains '://' %}
-          <a href="{{ entry.poster }}" class="btn btn-sm z-depth-0" role="button">{{ site.data[site.active_lang].strings.bibliography.poster }}</a>
+          <a href="{{ entry.poster }}" class="btn btn-sm z-depth-0">{{ bib_labels.poster }}</a>
         {% else %}
-          <a href="{{ entry.poster | prepend: '/assets/pdf/' | relative_url }}" class="btn btn-sm z-depth-0" role="button">
-            {{ site.data[site.active_lang].strings.bibliography.poster }}
+          <a href="{{ entry.poster | prepend: '/assets/pdf/' | relative_url }}" class="btn btn-sm z-depth-0">
+            {{ bib_labels.poster }}
           </a>
         {% endif %}
       {% endif %}
       {% if entry.slides and entry.slides != '' and entry.slides != '{}' %}
         {% if entry.slides contains '://' %}
-          <a href="{{ entry.slides }}" class="btn btn-sm z-depth-0" role="button">{{ site.data[site.active_lang].strings.bibliography.slides }}</a>
+          <a href="{{ entry.slides }}" class="btn btn-sm z-depth-0">{{ bib_labels.slides }}</a>
         {% else %}
-          <a href="{{ entry.slides | prepend: '/assets/pdf/' | relative_url }}" class="btn btn-sm z-depth-0" role="button">
-            {{ site.data[site.active_lang].strings.bibliography.slides }}
+          <a href="{{ entry.slides | prepend: '/assets/pdf/' | relative_url }}" class="btn btn-sm z-depth-0">
+            {{ bib_labels.slides }}
           </a>
         {% endif %}
       {% endif %}
       {% if entry.website and entry.website != '' and entry.website != '{}' %}
-        <a href="{{ entry.website }}" class="btn btn-sm z-depth-0" role="button">{{ site.data[site.active_lang].strings.bibliography.website }}</a>
+        <a href="{{ entry.website }}" class="btn btn-sm z-depth-0">{{ bib_labels.website }}</a>
       {% endif %}
-      {% comment %}
-        [added at 2025.5.2] below block is added for a highlight function
-              {% if entry.feature_article and entry.feature_article != '' and entry.feature_article != '{}' %}
-                {% if entry.feature_article contains '://' %}
-                  <a href="{{ entry.feature_article }}" class="btn btn-sm z-depth-0" role="button">FEATURE ARTICLE</a>
-                {% else %}
-                  <a href="{{ entry.feature_article | prepend: '/assets/feature/' | relative_url }}" class="btn btn-sm z-depth-0" role="button">FEATURE ARTICLE</a>
-                {% endif %}
-              {% endif %}
-      {% endcomment %}
-      {% comment %}
-        [added at 2025.5.22] below block is added for a multiple feature button function
-      {% endcomment %}
       {% if entry.feature_article %}
         {% assign features = entry.feature_article | split: ',' %}
         {% for url in features %}
           {% assign url_clean = url | strip %}
           {% if url_clean != '' and url_clean != '{}' %}
-            <a href="{{ url_clean }}" class="btn btn-sm z-depth-0" role="button">FEATURE ARTICLE</a>
+            <a href="{{ url_clean }}" class="btn btn-sm z-depth-0">{{ bib_labels.feature_article }}</a>
           {% endif %}
         {% endfor %}
       {% endif %}
 
-      {% comment %}
-        [added at 2025.5.22] below block is replaced for a multiple feature button function
-              {% if entry.press_release and entry.press_release != '' and entry.press_release != '{}' %}
-                {% if entry.press_release contains '://' %}
-                  <a href="{{ entry.press_release }}" class="btn btn-sm z-depth-0" role="button">PRESS RELEASE</a>
-                {% else %}
-                  <a href="{{ entry.press_release | prepend: '/assets/press/' | relative_url }}" class="btn btn-sm z-depth-0" role="button">PRESS RELEASE</a>
-                {% endif %}
-              {% endif %}
-      {% endcomment %}
       {% if entry.press_release %}
         {% assign releases = entry.press_release | split: ',' %}
         {% for url in releases %}
           {% assign url_clean = url | strip %}
           {% if url_clean != '' and url_clean != '{}' %}
-            <a href="{{ url_clean }}" class="btn btn-sm z-depth-0" role="button">PRESS RELEASE</a>
+            <a href="{{ url_clean }}" class="btn btn-sm z-depth-0">{{ bib_labels.press_release }}</a>
           {% endif %}
         {% endfor %}
       {% endif %}
@@ -577,7 +558,6 @@
             <a
               href="https://scholar.google.com/citations?view_op=view_citation&hl=en&user={{ site.data.socials.scholar_userid }}&citation_for_view={{ site.data.socials.scholar_userid }}:{{ entry.google_scholar_id }}"
               aria-label="Google Scholar link"
-              role="button"
             >
               <img
                 src="https://img.shields.io/badge/scholar-{% google_scholar_citations site.data.socials.scholar_userid entry.google_scholar_id %}-4285F4?logo=googlescholar&labelColor=beige"
@@ -589,7 +569,6 @@
             <a
               href="https://inspirehep.net/literature/{{ entry.inspirehep_id }}"
               aria-label="Inspirehep link"
-              role="button"
             >
               <img
                 src="https://img.shields.io/badge/inspire-{% inspirehep_citations entry.inspirehep_id %}-001628?logo=inspire&logoColor=001628&labelColor=beige"
@@ -601,32 +580,32 @@
       {% endif %}
     {% endif %}
 
-    {% if entry.award %}
+    {% if entry.award and entry.award != '' and entry.award != '{}' %}
       <!-- Hidden Award block -->
-      <div class="award hidden d-print-inline">
+      <div id="pub-award-{{ detail_key }}" class="publication-detail award d-print-inline" hidden>
         <p>{{ entry.award | markdownify }}</p>
       </div>
     {% endif %}
 
-    {% if entry.abstract %}
+    {% if entry.abstract and entry.abstract != '' and entry.abstract != '{}' %}
       <!-- Hidden abstract block -->
-      <div class="abstract hidden">
+      <div id="pub-abstract-{{ detail_key }}" class="publication-detail abstract" hidden>
         <p>{{ entry.abstract }}</p>
       </div>
     {% endif %}
 
-    {% if entry.bibtex_show %}
+    {% if entry.bibtex_show and entry.bibtex_show != '' and entry.bibtex_show != '{}' %}
       <!-- Hidden bibtex block -->
-      <div class="bibtex hidden">
+      <div id="pub-bibtex-{{ detail_key }}" class="publication-detail bibtex" hidden>
         {% highlight bibtex %}
         {{- entry.bibtex | hideCustomBibtex -}}
         {% endhighlight %}
       </div>
     {% endif %}
 
-    {% if entry.video and site.enable_video_embedding %}
+    {% if embed_video %}
       <!-- Hidden video block -->
-      <div class="abstract hidden">
+      <div id="pub-video-{{ detail_key }}" class="publication-detail video" hidden>
         <div style="text-align: center;">{% include video.liquid path=entry.video class="img-fluid rounded z-depth-1" controls=true %}</div>
       </div>
     {% endif %}

@@ -7,8 +7,12 @@ bibliography:
   blog: Blog
   book_prefix: In
   code: Code
+  correction: Correction
+  feature_article: Feature article
   last_author_prefix: and
   poster: Poster
+  preprint: Preprint
+  press_release: Press release
   slides: Slides
   supp: Supp
   video: Video

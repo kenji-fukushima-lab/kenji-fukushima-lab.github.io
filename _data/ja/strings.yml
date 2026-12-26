@@ -2,17 +2,21 @@ archive_category: このカテゴリの記事一覧
 archive_tag: このタグの記事一覧
 archive_year: この年の記事一覧
 bibliography:
-  abstract: Abstract
-  awarded: Awarded
-  blog: Blog
+  abstract: 要旨
+  awarded: 受賞
+  blog: ブログ
   book_prefix: In
-  code: Code
+  code: コード
+  correction: 訂正
+  feature_article: 紹介記事
   last_author_prefix: and
-  poster: Poster
-  slides: Slides
-  supp: Supp
-  video: Vídeo
-  website: Website
+  poster: ポスター
+  preprint: プレプリント
+  press_release: プレスリリース
+  slides: スライド
+  supp: 補足資料
+  video: 動画
+  website: ウェブサイト
 blog:
   navigation_title: blog
 categories: # This categories link /_data/en-us/strings.yml, categories: at least

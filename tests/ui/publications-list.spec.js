@@ -1,6 +1,32 @@
 const { test, expect } = require("@playwright/test");
 
 for (const path of ["/publications/", "/ja/publications/"]) {
+  test(`keyboard users can read and dismiss individual abstracts after sorting at ${path}`, async ({ page }) => {
+    const japanese = path.startsWith("/ja/");
+    if (japanese) {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.route("**/jquery@*/**", (route) => route.abort());
+    }
+    await page.goto(path);
+    await page.locator("#pub-sort").selectOption("dimensions-citations");
+    const entries = page.locator("#publications-results .publication-entry").filter({ has: page.locator("button.abstract") });
+    const entry = entries.first();
+    const toggle = entry.getByRole("button", { name: japanese ? "要旨" : /^abstract$/i });
+    const abstract = entry.locator("div.abstract");
+    await expect(abstract).toBeHidden();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(toggle).toHaveAttribute("aria-controls", await abstract.getAttribute("id"));
+    await toggle.press("Enter");
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(abstract).toBeVisible();
+    await expect(entries.nth(1).locator("div.abstract")).toBeHidden();
+    await toggle.press("Space");
+    await expect(abstract).toBeHidden();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByRole("link", { name: "DOI", exact: true }).first()).toBeVisible();
+  });
+
   test(`keeps result groups and updates highlights when different searches match the same publications at ${path}`, async ({ page }) => {
     await page.goto(path);
     const publications = page.locator("#publications-results .publication-entry");
@@ -112,3 +138,17 @@ for (const path of ["/publications/", "/ja/publications/"]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }
+
+test.describe("publications without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("shows abstracts and links without inactive controls", async ({ page }) => {
+    await page.goto("/ja/publications/");
+    const entry = page.locator(".publication-entry").first();
+    await expect(entry.locator("div.abstract")).toBeVisible();
+    await expect(entry.locator("button.abstract")).toBeHidden();
+    await expect(entry.locator(".links a[href]").first()).toBeVisible();
+    await expect(page.locator(".publications-controls")).toBeHidden();
+    await expect(page.locator(".publications-dashboard")).toBeHidden();
+  });
+});
