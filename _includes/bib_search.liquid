@@ -6,7 +6,7 @@
 
   <script src="{{ '/assets/js/bibsearch.js' | relative_url | bust_file_cache }}" type="module"></script>
 
-  <div class="publications-controls" aria-label="Publication filters">
+  <div class="publications-controls" role="group" aria-label="{% if is_ja %}論文の検索と絞り込み{% else %}Publication filters{% endif %}">
     <div class="publications-controls-main">
       <input
         type="text"
@@ -14,6 +14,7 @@
         spellcheck="false"
         autocomplete="off"
         class="search bibsearch-form-input"
+        aria-label="{% if is_ja %}論文をキーワードで検索{% else %}Search publications{% endif %}"
         placeholder="{% if is_ja %}キーワードで検索{% else %}Search publications{% endif %}"
       >
       <select id="pub-sort" class="pub-select" aria-label="{% if is_ja %}並び替え{% else %}Sort publications{% endif %}">
@@ -37,19 +38,19 @@
     <div class="publications-controls-facets">
       <label class="pub-facet-label" for="facet-year">
         <span>
-          {%- if is_ja %}Year{% else %}Year{% endif -%}
+          {%- if is_ja %}発表年{% else %}Year{% endif -%}
         </span>
         <select id="facet-year" class="pub-select facet-select"></select>
       </label>
       <label class="pub-facet-label" for="facet-article-type">
         <span>
-          {%- if is_ja %}Article Type{% else %}Article Type{% endif -%}
+          {%- if is_ja %}論文の種類{% else %}Article Type{% endif -%}
         </span>
         <select id="facet-article-type" class="pub-select facet-select"></select>
       </label>
       <label class="pub-facet-label" for="facet-author-role">
         <span>
-          {%- if is_ja %}Lab Member Role{% else %}Lab Member Role{% endif -%}
+          {%- if is_ja %}ラボメンバーの役割{% else %}Lab Member Role{% endif -%}
         </span>
         <select id="facet-author-role" class="pub-select facet-select"></select>
       </label>
@@ -66,7 +67,7 @@
   <section class="publications-dashboard" id="publications-dashboard">
     <div class="publications-dashboard-grid">
       <article class="publications-dashboard-card">
-        <canvas id="pub-chart-year" aria-label="Publications by year chart"></canvas>
+        <canvas id="pub-chart-year" role="img" aria-label="{% if is_ja %}発表年別の論文数{% else %}Publications by year{% endif %}"></canvas>
       </article>
     </div>
   </section>

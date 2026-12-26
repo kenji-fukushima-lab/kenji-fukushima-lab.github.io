@@ -1,6 +1,25 @@
 const { test, expect } = require("@playwright/test");
 
 for (const path of ["/publications/", "/ja/publications/"]) {
+  test(`mobile publication filters fit their panel and use local labels at ${path}`, async ({ page }) => {
+    const japanese = path.startsWith("/ja/");
+    const labels = japanese ? ["発表年", "論文の種類", "ラボメンバーの役割"] : ["Year", "Article Type", "Lab Member Role"];
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.goto(path);
+    const filters = page.getByRole("group", { name: japanese ? "論文の検索と絞り込み" : "Publication filters" });
+    await expect(filters.getByRole("textbox", { name: japanese ? "論文をキーワードで検索" : "Search publications" })).toBeVisible();
+    for (const name of labels) {
+      await expect(filters.getByRole("combobox", { name, exact: true })).toBeVisible();
+    }
+    await expect(filters.getByRole("option", { name: japanese ? "原著論文" : "Original", exact: true })).toBeAttached();
+    await expect(page.getByRole("img", { name: japanese ? "発表年別の論文数" : "Publications by year" })).toBeVisible();
+    const facets = filters.locator(".publications-controls-facets");
+    for (const width of [320, 390, 480]) {
+      await page.setViewportSize({ width, height: 740 });
+      expect(await facets.evaluate((row) => row.scrollWidth <= row.clientWidth)).toBe(true);
+    }
+  });
+
   test(`keyboard users can read and dismiss individual abstracts after sorting at ${path}`, async ({ page }) => {
     const japanese = path.startsWith("/ja/");
     if (japanese) {

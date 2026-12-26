@@ -47,7 +47,7 @@ const articleTypeFacetValue = (value) => {
 
 const i18n = {
   all: isJapanesePage ? "すべて" : "All",
-  any: isJapanesePage ? "任意" : "Any",
+  any: isJapanesePage ? "指定なし" : "Any",
   showing: isJapanesePage ? "表示中" : "Showing",
   sortedResults: isJapanesePage ? "並び替え結果" : "Sorted results",
   newest: isJapanesePage ? "新着順" : "Newest",
@@ -104,9 +104,9 @@ const defaultFacetConfig = [
     key: "articleType",
     labeler: (value) => value,
     fixedOptions: [
-      { value: ARTICLE_TYPE_ORIGINAL, label: "Original" },
-      { value: ARTICLE_TYPE_PREPRINT, label: "Preprint" },
-      { value: ARTICLE_TYPE_REVIEW_OTHERS, label: "Review / Other" },
+      { value: ARTICLE_TYPE_ORIGINAL, label: isJapanesePage ? "原著論文" : "Original" },
+      { value: ARTICLE_TYPE_PREPRINT, label: isJapanesePage ? "プレプリント" : "Preprint" },
+      { value: ARTICLE_TYPE_REVIEW_OTHERS, label: isJapanesePage ? "総説・その他" : "Review / Other" },
     ],
   },
   {
