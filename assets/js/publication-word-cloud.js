@@ -16,6 +16,7 @@ document.addEventListener("DOMContentLoaded", () => {
       };
 
   let renderedDataset = null;
+  let renderedWidth = 0;
   let measureContext = null;
   let resizeTimer = null;
 
@@ -138,6 +139,10 @@ document.addEventListener("DOMContentLoaded", () => {
     );
   }
 
+  function chartWidth() {
+    return Math.max(320, chartElement.clientWidth || 960);
+  }
+
   function renderCloud(dataset) {
     if (typeof d3 === "undefined" || !dataset || dataset.error || !Array.isArray(dataset.words) || dataset.words.length === 0) {
       renderMessage(dataset && dataset.error ? dataset.error : i18n.unavailable);
@@ -145,7 +150,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     renderedDataset = dataset;
-    const width = Math.max(320, chartElement.clientWidth || 960);
+    const width = chartWidth();
+    renderedWidth = width;
     const height = width < 560 ? 640 : 540;
     const terms = dataset.words.slice(0, 80);
     const minCount = d3.min(terms, (term) => term.count) || 1;
@@ -175,10 +181,12 @@ document.addEventListener("DOMContentLoaded", () => {
       height: cloudBounds.y2 - cloudBounds.y1 + cropPadding * 2,
     };
 
-    chartElement.replaceChildren();
+    // Keep the focused term in the DOM when it also fits the new layout.
     const svg = d3
       .select(chartElement)
-      .append("svg")
+      .selectAll("svg")
+      .data([dataset])
+      .join("svg")
       .attr("viewBox", `${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}`)
       .attr("width", Math.ceil(viewBox.width))
       .attr("height", Math.ceil(viewBox.height))
@@ -186,10 +194,12 @@ document.addEventListener("DOMContentLoaded", () => {
       .attr("aria-label", i18n.chartAriaLabel);
 
     svg
-      .append("g")
+      .selectAll("g")
+      .data([placedTerms])
+      .join("g")
       .attr("class", "publication-word-cloud-terms")
       .selectAll("text")
-      .data(placedTerms)
+      .data(placedTerms, (term) => term.text)
       .join("text")
       .attr("class", (_, index) => `publication-word-cloud-term publication-word-cloud-term-${index % 8}`)
       .attr("x", (term) => term.x)
@@ -226,6 +236,10 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
       window.clearTimeout(resizeTimer);
+      // The SVG's new height also triggers the observer, but only width drives layout.
+      if (chartWidth() === renderedWidth) {
+        return;
+      }
       resizeTimer = window.setTimeout(() => renderCloud(renderedDataset), 140);
     });
     observer.observe(chartElement);
