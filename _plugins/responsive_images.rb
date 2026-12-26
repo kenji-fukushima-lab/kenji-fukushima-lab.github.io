@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
-require "cgi"
 require "nokogiri"
-require "open3"
 require_relative "responsive_image_manifest"
 
 # Enhance local images written directly in Markdown/HTML. Images emitted by
@@ -16,7 +14,7 @@ module ResponsiveImages
   end
 
   def source_path(site, src)
-    ResponsiveImageManifest.resolve(site, src)
+    ResponsiveImageManifest.resolve(site, src, preserve_baseurl: true)
   end
 
   def responsive_candidates(path, natural_width, widths)

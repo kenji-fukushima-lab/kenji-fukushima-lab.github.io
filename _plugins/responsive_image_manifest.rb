@@ -76,23 +76,27 @@ module ResponsiveImageManifest
   end
 
   def candidates(path, natural_width, widths)
-    stem = path.sub(/\.[^.\/]+\z/, "")
+    # A space separates the URL from its width descriptor in srcset.
+    stem = path.sub(/\.[^.\/]+\z/, "").gsub(" ", "%20")
     requested_widths(natural_width, widths).map do |width|
       { "path" => "#{stem}-#{width}.webp", "width" => [width, natural_width].compact.min }
     end
   end
 
-  def resolve(site, src)
-    path = src.to_s.split(/[?#]/, 2).first
-    return if path.nil? || path.empty? || path.start_with?("//") || path.match?(%r{\A[a-z][a-z0-9+.-]*:}i)
+  def resolve(site, src, preserve_baseurl: false)
+    url_path = src.to_s.split(/[?#]/, 2).first
+    return if url_path.nil? || url_path.empty? || url_path.start_with?("//") || url_path.match?(%r{\A[a-z][a-z0-9+.-]*:}i)
 
     baseurl = site.baseurl.to_s.sub(%r{/\z}, "")
-    path = path.delete_prefix(baseurl) unless baseurl.empty?
-    relative = CGI.unescape(path.sub(%r{\A/+}, ""))
+    path = url_path
+    path = path.delete_prefix(baseurl) if !baseurl.empty? && path.start_with?("#{baseurl}/")
+    # In URL paths a literal plus is part of the filename.
+    relative = CGI.unescapeURIComponent(path.sub(%r{\A/+}, ""))
     absolute = File.expand_path(relative, site.source)
     return unless absolute.start_with?("#{File.expand_path(site.source)}/") && File.file?(absolute)
 
-    [path, absolute]
+    # Liquid applies relative_url later. Rendered HTML already has its prefix.
+    [preserve_baseurl ? url_path : path, absolute]
   end
 
   def for_source(site, src)

@@ -10,16 +10,41 @@ require_relative '../_plugins/imagemagick_guard'
 require_relative '../_plugins/responsive_images'
 
 class ResponsiveImagesTest < Minitest::Test
+  def test_liquid_and_rendered_html_resolve_the_same_image_without_confusing_plus_and_space
+    Dir.mktmpdir('responsive-paths') do |dir|
+      folder = File.join(dir, 'assets/img')
+      FileUtils.mkdir_p(folder)
+      system('convert', '-size', '110x52', 'xc:white', File.join(folder, 'A+B.png'), exception: true)
+      system('convert', '-size', '190x52', 'xc:blue', File.join(folder, 'A B.png'), exception: true)
+      site = image_site(dir, baseurl: '/lab')
+      Dir.chdir(dir) { JekyllImagemagick::ImageGenerator.new.generate(site) }
+
+      [
+        ['A+B', 'A+B', 110], ['A%2BB', 'A%2BB', 110],
+        ['A B', 'A%20B', 190], ['A%20B', 'A%20B', 190]
+      ].each do |name, encoded, width|
+        src = "/lab/assets/img/#{name}.png?v=1#photo"
+        path = "/assets/img/#{encoded}-240.webp"
+        candidate = { 'path' => path, 'width' => width }
+        assert_equal [candidate], ResponsiveImageManifest.for_source(site, src)
+        derivative = File.join(site.dest, CGI.unescapeURIComponent(path))
+        assert_equal [width, 52], ResponsiveImageManifest.dimensions(derivative)
+
+        item = OpenStruct.new(output_ext: '.html', site: site, output: %(<img src="#{src}">))
+        ResponsiveImages.enhance(item)
+        image = Nokogiri::HTML::DocumentFragment.parse(item.output).at_css('img')
+        assert_equal width.to_s, image['width']
+        assert_equal "/lab#{path} #{width}w", image['srcset']
+      end
+    end
+  end
+
   def test_small_images_have_one_honest_candidate_in_generation_and_html
     Dir.mktmpdir('responsive-images') do |dir|
       image = File.join(dir, 'assets/img/small.png')
       FileUtils.mkdir_p(File.dirname(image))
       system('convert', '-size', '200x287', 'xc:white', image, exception: true)
-      site = Jekyll::Site.new(Jekyll.configuration(
-        'source' => dir, 'destination' => File.join(dir, '_site'), 'plugins_dir' => [], 'plugins' => [],
-        'imagemagick' => { 'enabled' => true, 'input_directories' => ['assets/img/'], 'input_formats' => ['.png'],
-                          'output_formats' => { 'webp' => '-quality 80' }, 'widths' => [240, 480, 640] }
-      ))
+      site = image_site(dir)
       Dir.chdir(dir) { JekyllImagemagick::ImageGenerator.new.generate(site) }
       assert_equal ['small-240.webp'], Dir[File.join(site.dest, 'assets/img/*.webp')].map { |path| File.basename(path) }
       assert_equal [200, 287], ResponsiveImageManifest.dimensions(File.join(site.dest, 'assets/img/small-240.webp'))
@@ -61,5 +86,15 @@ class ResponsiveImagesTest < Minitest::Test
         assert_empty Dir[File.join(dir, '.jekyll-cache/imagemagick/*.webp')]
       end
     end
+  end
+
+  private
+
+  def image_site(dir, baseurl: '')
+    Jekyll::Site.new(Jekyll.configuration(
+      'source' => dir, 'destination' => File.join(dir, '_site'), 'plugins_dir' => [], 'plugins' => [], 'baseurl' => baseurl,
+      'imagemagick' => { 'enabled' => true, 'input_directories' => ['assets/img/'], 'input_formats' => ['.png'],
+                        'output_formats' => { 'webp' => '-quality 80' }, 'widths' => [240, 480, 640] }
+    ))
   end
 end
