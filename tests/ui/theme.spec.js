@@ -1,5 +1,21 @@
 const { test, expect } = require("@playwright/test");
 
+test("tables follow the initial and selected theme without jQuery", async ({ page }) => {
+  await page.route("**/jquery@*/**", (route) => route.abort());
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/ja/join/");
+  const table = page.getByRole("main").getByRole("table");
+  await expect(table).toHaveClass(/table-dark/);
+  await expect(table).toHaveClass(/table-hover/);
+  await page.locator("#light-toggle").click();
+  await expect(table).not.toHaveClass(/table-dark/);
+  await page.locator("#light-toggle").click();
+  await page.goto("/news/");
+  const news = page.locator(".news table");
+  await expect(news).toHaveClass(/table-dark/);
+  await expect(news).not.toHaveClass(/table-hover/);
+});
+
 for (const deniedOperation of ["getItem", "setItem"]) {
   test(`theme and search remain usable when storage ${deniedOperation} is denied`, async ({ page }) => {
     const errors = [];

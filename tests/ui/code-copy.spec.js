@@ -3,7 +3,11 @@ const { test, expect } = require("@playwright/test");
 test.beforeEach(async ({ page }) => {
   await page.route("**/ja/join/new-members/", async (route) => {
     const response = await route.fetch();
-    const body = (await response.text()).replace("</article>", '<pre id="copy-fixture"><code>    indented line\n\n</code></pre></article>');
+    // The fixture adds a code block after Liquid has selected the page scripts.
+    const body = (await response.text()).replace(
+      "</article>",
+      '<pre id="copy-fixture"><code>    indented line\n\n</code></pre><script defer src="/assets/js/copy_code.js"></script></article>'
+    );
     await route.fulfill({ response, body });
   });
 });

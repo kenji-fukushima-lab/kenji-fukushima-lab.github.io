@@ -1,20 +1,7 @@
-// add bootstrap classes to tables
-$(document).ready(function () {
-  $("table").each(function () {
-    if (determineComputedTheme() == "dark") {
-      $(this).addClass("table-dark");
-    } else {
-      $(this).removeClass("table-dark");
-    }
-
-    // only select tables that are not inside an element with "news" (about page) or "card" class
-    if (
-      $(this).parents('[class*="news"]').length == 0 &&
-      $(this).parents('[class*="card"]').length == 0 &&
-      $(this).parents('[class*="archive"]').length == 0 &&
-      $(this).parents("code").length == 0
-    ) {
-      $(this).addClass("table-hover");
-    }
-  });
-});
+// The head script sets the theme before the browser has parsed any tables.
+for (const table of document.querySelectorAll("table")) {
+  table.classList.toggle("table-dark", document.documentElement.dataset.theme === "dark");
+  if (!table.parentElement.closest('[class*="news"], [class*="card"], [class*="archive"], code')) {
+    table.classList.add("table-hover");
+  }
+}
