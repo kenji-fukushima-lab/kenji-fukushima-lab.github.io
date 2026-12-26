@@ -6,6 +6,7 @@
   const FALLBACK_REQUEST_SIZE = 120;
   const IMAGE_PRELOAD_AHEAD = 2;
   const REQUEST_DELAY_MS = 1050;
+  const LOAD_TIMEOUT_MS = 15000;
 
   const LICENSES = ["cc0", "cc-by", "cc-by-sa"];
   const LICENSE_LABELS = {
@@ -28,6 +29,7 @@
       errorAdditionalLoad: "写真の追加読み込みに失敗しました。",
       errorLoad: "写真を読み込めませんでした。時間をおいてもう一度お試しください。",
       errorNotEnough: "クイズに必要な写真数を取得できませんでした。",
+      errorPhoto: "この問題の写真を読み込めませんでした。再読み込みしても得点は変わりません。",
       facebookPasteHint: "本文を選択しました。Facebookの投稿欄に貼り付けてください。",
       loadNext: "次の写真を読み込んでいます。",
       loading: "写真を読み込んでいます。",
@@ -36,6 +38,7 @@
       next: "次へ",
       photoAlt: "食虫植物のiNaturalist観察写真",
       ready: "選択肢から学名を選んでください。",
+      retryPhoto: "写真を再読み込み",
       resultCopy: "{total}問中{correct}問正解しました。",
       resultHeading: "正答率 {percentage}%",
       resultStatus: "クイズが終了しました。",
@@ -56,6 +59,7 @@
       errorAdditionalLoad: "Could not load additional photos.",
       errorLoad: "Could not load photos. Please try again later.",
       errorNotEnough: "Could not fetch enough photos for the quiz.",
+      errorPhoto: "This photo could not be loaded. You can retry without affecting your score.",
       facebookPasteHint: "The text is selected. Paste it into the Facebook post field.",
       loadNext: "Loading the next photo.",
       loading: "Loading photos.",
@@ -64,6 +68,7 @@
       next: "Next",
       photoAlt: "iNaturalist observation photo of a carnivorous plant",
       ready: "Choose the scientific name from the options.",
+      retryPhoto: "Retry photo",
       resultCopy: "{correct} out of {total} correct.",
       resultHeading: "Accuracy {percentage}%",
       resultStatus: "Quiz complete.",
@@ -347,7 +352,6 @@
       progress: root.querySelector("[data-cp-progress]"),
       score: root.querySelector("[data-cp-score]"),
       photoFrame: root.querySelector("[data-cp-photo-frame]"),
-      photo: null,
       attribution: root.querySelector("[data-cp-attribution]"),
       choices: root.querySelector("[data-cp-choices]"),
       feedback: root.querySelector("[data-cp-feedback]"),
@@ -394,7 +398,6 @@
       elements.choices.innerHTML = "";
       elements.attribution.textContent = "";
       elements.photoFrame.innerHTML = "";
-      elements.photo = null;
       state.questions = [];
       state.currentIndex = 0;
       state.correctCount = 0;
@@ -416,17 +419,10 @@
 
         elements.results.hidden = true;
         elements.stage.hidden = false;
-        setStatus(strings.ready);
         renderQuestion();
         state.questionLoadingPromise = loadQuestionsUntil(fetchContext, QUESTION_COUNT)
-          .then(function () {
-            if (!isActiveRun(runId)) return;
-            if (state.questions.length >= QUESTION_COUNT) {
-              setStatus(strings.ready);
-            }
-          })
           .catch(function () {
-            if (!isActiveRun(runId)) return;
+            if (!isActiveRun(runId) || !elements.choices.childElementCount || state.answered) return;
             setStatus(strings.errorAdditionalLoad);
           })
           .finally(function () {
@@ -440,6 +436,7 @@
       } finally {
         if (isActiveRun(runId)) {
           setLoading(false);
+          if (elements.stage.hidden) focusIfUnclaimed(elements.start);
         }
       }
     }
@@ -457,6 +454,7 @@
       while (isActiveRun(fetchContext.runId) && state.questions.length < desiredCount && fetchContext.targetQueue.length > 0) {
         updateLoadingStatus();
         await waitBeforeRequest(fetchContext);
+        if (!isActiveRun(fetchContext.runId)) return;
         const target = fetchContext.targetQueue.shift();
         const observations = await fetchObservationsForTarget(target);
         if (!isActiveRun(fetchContext.runId)) return;
@@ -470,6 +468,7 @@
         fetchContext.fallbackFetched = true;
         updateLoadingStatus();
         await waitBeforeRequest(fetchContext);
+        if (!isActiveRun(fetchContext.runId)) return;
         const observations = await fetchObservationsForTaxonIds(TARGET_TAXON_IDS, FALLBACK_REQUEST_SIZE);
         if (!isActiveRun(fetchContext.runId)) return;
         addQuestionsFromFallback(observations, desiredCount);
@@ -507,18 +506,21 @@
         per_page: String(perPage),
         order_by: "random",
       });
-      const response = await fetch(`${API_ENDPOINT}?${params.toString()}`, {
-        headers: {
-          Accept: "application/json",
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error(`iNaturalist API error: ${response.status}`);
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), LOAD_TIMEOUT_MS);
+      try {
+        const response = await fetch(`${API_ENDPOINT}?${params.toString()}`, {
+          headers: { Accept: "application/json" },
+          signal: controller.signal,
+        });
+        if (!response.ok) {
+          throw new Error(`iNaturalist API error: ${response.status}`);
+        }
+        const payload = await response.json();
+        return Array.isArray(payload.results) ? payload.results : [];
+      } finally {
+        window.clearTimeout(timer);
       }
-
-      const payload = await response.json();
-      return Array.isArray(payload.results) ? payload.results : [];
     }
 
     function selectQuestionFromObservations(observations, target) {
@@ -689,21 +691,52 @@
 
       elements.progress.textContent = `${state.currentIndex + 1} / ${QUESTION_COUNT}`;
       elements.score.textContent = getScoreText();
-      if (!elements.photo) {
-        elements.photo = document.createElement("img");
-        elements.photo.dataset.cpPhoto = "";
-        elements.photoFrame.appendChild(elements.photo);
-      }
-      elements.photo.src = question.imageUrl;
-      elements.photo.alt = strings.photoAlt;
-      elements.attribution.innerHTML = buildAttribution(question);
+      elements.attribution.textContent = "";
+      elements.choices.replaceChildren();
       elements.feedback.textContent = "";
       elements.feedback.className = "cp-quiz-feedback";
       elements.next.hidden = true;
       elements.next.disabled = false;
       elements.next.querySelector("span").textContent = state.currentIndex === QUESTION_COUNT - 1 ? strings.showResults : strings.next;
 
-      elements.choices.innerHTML = "";
+      setStatus(strings.loading);
+      const photo = new Image();
+      photo.dataset.cpPhoto = "";
+      photo.alt = strings.photoAlt;
+      elements.photoFrame.replaceChildren(photo);
+      const timer = window.setTimeout(showPhotoError, LOAD_TIMEOUT_MS);
+      photo.onerror = showPhotoError;
+      photo.onload = function () {
+        window.clearTimeout(timer);
+        if (!photo.isConnected) return;
+        elements.attribution.innerHTML = buildAttribution(question);
+        setStatus(strings.ready);
+        renderChoices(question);
+      };
+      photo.src = question.imageUrl;
+      preloadUpcomingImages();
+
+      function showPhotoError() {
+        window.clearTimeout(timer);
+        if (!photo.isConnected) return;
+        const retry = document.createElement("button");
+        retry.type = "button";
+        retry.className = "cp-quiz-command";
+        retry.textContent = strings.retryPhoto;
+        retry.addEventListener("click", renderQuestion);
+        elements.photoFrame.replaceChildren(retry);
+        photo.removeAttribute("src");
+        setStatus(strings.errorPhoto);
+        focusIfUnclaimed(retry);
+      }
+    }
+
+    function focusIfUnclaimed(control) {
+      // Loading may finish after the user has already moved to a link or search.
+      if (document.activeElement === document.body || document.activeElement === elements.next) control.focus();
+    }
+
+    function renderChoices(question) {
       question.choices.forEach(function (selectedChoice, index) {
         const button = document.createElement("button");
         button.type = "button";
@@ -719,8 +752,7 @@
         elements.choices.appendChild(button);
       });
 
-      preloadUpcomingImages();
-      elements.choices.querySelector("button")?.focus();
+      focusIfUnclaimed(elements.choices.firstElementChild);
     }
 
     function preloadUpcomingImages() {
@@ -786,7 +818,6 @@
       }
 
       state.currentIndex = nextIndex;
-      setStatus(strings.ready);
       renderQuestion();
     }
 
@@ -818,7 +849,7 @@
       });
       updateShareLinks(percentage, questionTotal);
       setStatus(questionTotal < QUESTION_COUNT ? formatText(strings.resultIncomplete, { total: questionTotal }) : strings.resultStatus);
-      elements.resultHeading.focus();
+      focusIfUnclaimed(elements.resultHeading);
     }
 
     function updateShareLinks(percentage, questionTotal) {
