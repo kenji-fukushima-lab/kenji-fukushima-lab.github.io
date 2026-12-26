@@ -18,6 +18,36 @@ function expectAspectRatioToMatch(dimensions, expectedRatio, tolerance = 0.02) {
 }
 
 test.describe("responsive image proportions", () => {
+  for (const [path, width, deviceScaleFactor] of [
+    ["/research/4_project/", 1440, 1],
+    ["/ja/research/4_project/", 390, 1],
+    ["/research/3_project/", 390, 2],
+    ["/ja/research/3_project/", 1440, 2],
+  ]) {
+    test.describe(`paired photos at ${width}px and ${deviceScaleFactor}x on ${path}`, () => {
+      test.use({ viewport: { width, height: 900 }, deviceScaleFactor });
+
+      test("selects a source sized for the photo's column", async ({ page }) => {
+        await page.goto(path);
+        const photo = page.locator('img[src$="/lab_equipment1.jpg"], img[src$="/nicotiana_benthamiana.jpg"]');
+        await photo.scrollIntoViewIfNeeded();
+        const { selected, required, widths } = await photo.evaluate(async (image) => {
+          await image.decode();
+          const candidates = image.srcset.split(",").map((entry) => {
+            const [url, descriptor] = entry.trim().split(/\s+/);
+            return { url: new URL(url, document.baseURI).href, width: parseInt(descriptor, 10) };
+          });
+          return {
+            selected: candidates.find(({ url }) => url === image.currentSrc)?.width,
+            required: image.getBoundingClientRect().width * devicePixelRatio,
+            widths: candidates.map(({ width }) => width),
+          };
+        });
+        expect(selected).toBe(widths.find((width) => width >= required) ?? widths.at(-1));
+      });
+    });
+  }
+
   test("preserves project-card thumbnail aspect ratios", async ({ page }) => {
     await page.goto("/research/");
 

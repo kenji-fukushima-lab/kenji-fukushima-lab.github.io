@@ -16,15 +16,10 @@ schema_type: WebPage
 
 Our laboratory is equipped for plant-focused molecular biology experiments. We also have access to the extensive [common equipment](https://www.nig.ac.jp/en/researchers/equipment/) available at NIG.
 
-<div style="display: flex; justify-content: space-around;">
-    <img src="/assets/img/projects/lab_equipment1.jpg" alt="Lab equipment 1" style="width: 45%; max-width: 450px;"/>
-    <img src="/assets/img/projects/lab_equipment2.jpg" alt="Lab equipment 2" style="width: 45%; max-width: 450px;"/>
-</div>
+{% include project_image_pair.liquid left="lab_equipment1.jpg" left_alt="Lab equipment 1" right="lab_equipment2.jpg" right_alt="Lab equipment 2" %}
+
 <div style="margin-top: 30px;"></div>
-<div style="display: flex; justify-content: space-around;">
-    <img src="/assets/img/projects/lab_equipment3.jpg" alt="Lab equipment 3" style="width: 45%; max-width: 450px;"/>
-    <img src="/assets/img/projects/lab_equipment4.jpg" alt="Lab equipment 4" style="width: 45%; max-width: 450px;"/>
-</div>
+{% include project_image_pair.liquid left="lab_equipment3.jpg" left_alt="Lab equipment 3" right="lab_equipment4.jpg" right_alt="Lab equipment 4" %}
 <div style="margin-top: 30px;"></div>
 
 ## Computers
@@ -61,25 +56,18 @@ Our laboratory has dedicated cultivation rooms and plant incubators. Many of our
 - Cultivation room using sterile potting soil: for _Arabidopsis thaliana_, _Nicotiana benthamiana_, and related plants.
 - Growth chambers and incubators: for maintaining sterile cultures of carnivorous plants and other materials.
 
-<div style="display: flex; justify-content: space-around;">
-    <img src="/assets/img/projects/cultivation_room_cp.jpg" alt="Carnivorous plant cultivation room" style="width: 45%; max-width: 450px;"/>
-    <img src="/assets/img/projects/cultivation_room_at.jpg" alt="Arabidopsis cultivation room" style="width: 45%; max-width: 450px;"/>
-</div>
+{% include project_image_pair.liquid left="cultivation_room_cp.jpg" left_alt="Carnivorous plant cultivation room" right="cultivation_room_at.jpg" right_alt="Arabidopsis cultivation room" %}
+
 <div style="margin-top: 30px;"></div>
-<div style="display: flex; justify-content: space-around;">
-    <img src="/assets/img/projects/incubator_cp.jpg" alt="Incubators" style="width: 45%; max-width: 450px;"/>
-    <img src="/assets/img/projects/clean_bench.jpg" alt="Clean benches" style="width: 45%; max-width: 450px;"/>
-</div>
+{% include project_image_pair.liquid left="incubator_cp.jpg" left_alt="Incubators" right="clean_bench.jpg" right_alt="Clean benches" %}
 <div style="margin-top: 30px;"></div>
 
 ## Office desks and bench space
 
 Each lab member is assigned a dedicated desk. Lab benches are run on a shared basis, but during an active experimental period you may exclusively use the bench assigned to you.
 
-<div style="display: flex; justify-content: space-around;">
-    <img src="/assets/img/projects/office.jpeg" alt="Office desk" style="width: 45%; max-width: 450px;"/>
-    <img src="/assets/img/projects/bench.jpeg" alt="Lab bench" style="width: 45%; max-width: 450px;"/>
-</div>
+{% include project_image_pair.liquid left="office.jpeg" left_alt="Office desk" right="bench.jpeg" right_alt="Lab bench" %}
+
 <div style="margin-top: 30px;"></div>
 
 ## Break and meeting space

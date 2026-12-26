@@ -87,10 +87,8 @@ _Triphyophyllum peltatum_ is a carnivorous plant from West Africa. It is extreme
 
 To understand evolution, it is not enough to study carnivorous plants alone. Comparison is fundamental to science, so we also work with model plants such as _Arabidopsis thaliana_ and _Nicotiana benthamiana_.
 
-<div style="display: flex; justify-content: space-around;">
-    <img src="/assets/img/projects/arabidopsis_IMG_20210318_124305_4-3_downsize.jpg" alt="Arabidopsis thaliana" style="width: 45%; max-width: 450px;"/>
-    <img src="/assets/img/projects/nicotiana_benthamiana.jpg" alt="Nicotiana benthamiana" style="width: 45%; max-width: 450px;"/>
-</div>
+{% include project_image_pair.liquid left="arabidopsis_IMG_20210318_124305_4-3_downsize.jpg" left_alt="Arabidopsis thaliana" right="nicotiana_benthamiana.jpg" right_alt="Nicotiana benthamiana" %}
+
 <div style="margin-top: 30px;"></div>
 
 ## Parasitic plant _Cuscuta_ spp.

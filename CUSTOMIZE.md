@@ -172,6 +172,10 @@ dependencies in that template and cover the page with and without the widget
 in [page_scripts_test.rb](test/page_scripts_test.rb).
 
 Use the shared `figure.liquid` include or existing Markdown image conventions.
+For two side-by-side photos in a `join` research page, use
+[`project_image_pair.liquid`](_includes/project_image_pair.liquid) with `left`
+and `right` filenames from `assets/img/projects/` and localized `left_alt` and
+`right_alt`. Keep its `sizes` hint in sync with the column widths in `join.css`.
 Responsive images are generated without upscaling; do not hand-edit `_site`
 or derivative caches. Keep useful visuals inline and supply meaningful alt text.
 

@@ -201,6 +201,16 @@
   width: 100%;
 }
 
+.join-content .project-image-pair {
+  display: flex;
+  justify-content: space-around;
+}
+
+.join-content .project-image-pair img {
+  width: 45%;
+  max-width: 450px;
+}
+
 .join-content .repositories.repo-list-compact {
   gap: 0.62rem;
   margin-top: 0.2rem;

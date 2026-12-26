@@ -1,0 +1,6 @@
+{% comment %}Match the two 45% columns in join.css, capped at 450px per photo.{% endcomment %}
+{% assign pair_sizes = '(max-width: 1000px) 45vw, 450px' %}
+<div class="project-image-pair">
+  <img src="{{ include.left | prepend: '/assets/img/projects/' | relative_url }}" alt="{{ include.left_alt | escape }}" sizes="{{ pair_sizes }}">
+  <img src="{{ include.right | prepend: '/assets/img/projects/' | relative_url }}" alt="{{ include.right_alt | escape }}" sizes="{{ pair_sizes }}">
+</div>

@@ -87,10 +87,8 @@ organism_map: true
 
 食虫植物だけを見ていては、進化の本質には手が届きません。比較は科学の根幹であり、食虫植物との対比のために、シロイヌナズナやベンサミアナタバコといったモデル植物も扱っています。
 
-<div style="display: flex; justify-content: space-around;">
-    <img src="/assets/img/projects/arabidopsis_IMG_20210318_124305_4-3_downsize.jpg" alt="Arabidopsis thaliana" style="width: 45%; max-width: 450px;"/>
-    <img src="/assets/img/projects/nicotiana_benthamiana.jpg" alt="Nicotiana benthamiana" style="width: 45%; max-width: 450px;"/>
-</div>
+{% include project_image_pair.liquid left="arabidopsis_IMG_20210318_124305_4-3_downsize.jpg" left_alt="Arabidopsis thaliana" right="nicotiana_benthamiana.jpg" right_alt="Nicotiana benthamiana" %}
+
 <div style="margin-top: 30px;"></div>
 
 ## 寄生植物ネナシカズラ(_Cuscuta_ spp.)
