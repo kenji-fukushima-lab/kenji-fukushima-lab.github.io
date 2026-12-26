@@ -62,6 +62,32 @@ class CreateProfileUpdateFromIssueTests(unittest.TestCase):
         self.assertEqual(value, '"foo # bar"')
         self.assertEqual(comment, " # trailing comment")
 
+        value, comment = MODULE.split_value_and_comment(" 'O''Brien #1' # trailing comment")
+        self.assertEqual(MODULE.unquote_yaml_scalar(value), "O'Brien #1")
+        self.assertEqual(comment, " # trailing comment")
+
+    def test_apostrophes_in_plain_values_preserve_comments_and_round_trip(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            profile = pathlib.Path(directory) / "profile.md"
+            profile.write_text(
+                "---\nname: Jane O'Brien # member name\nwebsite: https://example.org/O'Brien#bio # homepage\n---\nBody\n"
+            )
+            original = {"name": "Jane O'Brien", "website": "https://example.org/O'Brien#bio"}
+            self.assertEqual(MODULE.read_profile_data(profile), original)
+            self.assertEqual(MODULE.apply_updates(profile, original), [])
+            updates = {"name": "O'Connor", "website": "https://example.org/O'Connor#bio"}
+            self.assertEqual(MODULE.apply_updates(profile, updates), ["name", "website"])
+            self.assertEqual(MODULE.read_profile_data(profile), updates)
+            self.assertIn("O'Connor # member name", profile.read_text())
+            self.assertIn("O'Connor#bio # homepage", profile.read_text())
+            self.assertTrue(profile.read_text().endswith("---\nBody\n"))
+
+    def test_ambiguous_yaml_strings_remain_text_in_generated_profiles(self) -> None:
+        for key, value in (("github", "007"), ("github", "2025-01-01"), ("name", "Team:"), ("name_native", "123")):
+            with self.subTest(key=key, value=value):
+                line = MODULE.format_front_matter_line("", key, value, "", "\n")
+                self.assertEqual(line, f'{key}: "{value}"\n')
+
     def test_normalize_service_url_accepts_supported_ids(self) -> None:
         self.assertEqual(
             MODULE.normalize_service_url("orcid", "0000-0002-2353-9274"),

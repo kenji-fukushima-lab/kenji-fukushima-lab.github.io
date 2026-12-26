@@ -194,32 +194,10 @@ def slugify(text: str) -> str:
 
 
 def split_value_and_comment(rest: str) -> Tuple[str, str]:
-  in_single_quote = False
-  in_double_quote = False
-  escaped = False
-
-  for index, char in enumerate(rest):
-    if in_double_quote:
-      if escaped:
-        escaped = False
-      elif char == "\\":
-        escaped = True
-      elif char == '"':
-        in_double_quote = False
-      continue
-
-    if in_single_quote:
-      if char == "'":
-        in_single_quote = False
-      continue
-
-    if char == '"':
-      in_double_quote = True
-      continue
-    if char == "'":
-      in_single_quote = True
-      continue
-    if char == "#" and (index == 0 or rest[index - 1].isspace()):
+  # Quotes inside plain scalars (e.g. O'Brien) are literal characters.
+  quoted = re.match(r"""\s*(?:'(?:[^']|'')*'|"(?:[^"\\]|\\.)*")""", rest)
+  for index in range(quoted.end() if quoted else 0, len(rest)):
+    if rest[index] == "#" and (index == 0 or rest[index - 1].isspace()):
       comment_start = index
       while comment_start > 0 and rest[comment_start - 1].isspace():
         comment_start -= 1
@@ -237,7 +215,7 @@ def unquote_yaml_scalar(value: str) -> str:
   return value
 
 
-def format_yaml_scalar(value: str) -> str:
+def format_yaml_scalar(key: str, value: str) -> str:
   if value == "":
     return ""
 
@@ -245,7 +223,12 @@ def format_yaml_scalar(value: str) -> str:
   if lower_value in {"null", "~", "true", "false", "yes", "no", "on", "off"}:
     return json.dumps(value, ensure_ascii=False)
 
-  if value != value.strip():
+  # Jekyll would parse numeric or date-like account names as non-string values.
+  if key in PLAIN_TEXT_FIELDS or key == "github":
+    if re.match(r"^\+?\.?\d", value) or lower_value in {".inf", "+.inf", ".nan"}:
+      return json.dumps(value, ensure_ascii=False)
+
+  if value != value.strip() or value.endswith(":"):
     return json.dumps(value, ensure_ascii=False)
 
   if any(token in value for token in [": ", " #", "\n", "\r", "\t"]):
@@ -460,7 +443,7 @@ def extract_updates(sections: Dict[str, str], issue_user_login: str, allow_arbit
 
 
 def format_front_matter_line(indent: str, key: str, value: str, comment: str, newline: str) -> str:
-  scalar = format_yaml_scalar(value)
+  scalar = format_yaml_scalar(key, value)
   if scalar:
     return f"{indent}{key}: {scalar}{comment}{newline}"
   if comment:
