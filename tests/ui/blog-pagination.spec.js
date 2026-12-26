@@ -48,8 +48,9 @@ test("keeps unchanged blog cards in place and still updates paging, empty result
 test("keeps the blog filters and article cards within narrow screens", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto("/ja/blog/");
-  const author = page.getByRole("combobox", { name: "投稿者" });
-  const year = page.getByRole("combobox", { name: "年", exact: true });
+  const filters = page.getByRole("group", { name: "ブログ絞り込み" });
+  const author = filters.getByRole("combobox", { name: "投稿者" });
+  const year = filters.getByRole("combobox", { name: "年", exact: true });
   const facets = page.locator(".blog-controls-facets");
   await page.evaluate(() => document.fonts.ready);
   for (const width of [320, 390]) {

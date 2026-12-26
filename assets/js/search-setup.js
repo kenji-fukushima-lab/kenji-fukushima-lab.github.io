@@ -64,7 +64,8 @@ const ensurePagefind = () => {
   pagefindRoot.replaceChildren();
   pagefindInstance = new PagefindUI({
     element: "#pagefind-search",
-    autofocus: true,
+    // Apply the localized label before moving focus to the input.
+    autofocus: false,
     showSubResults: true,
   });
 
@@ -113,6 +114,8 @@ const focusPagefindInput = (attempt = 0) => {
   if (!isSearchModalOpen()) return false;
   const input = pagefindRoot?.querySelector(".pagefind-ui__search-input");
   if (input instanceof HTMLElement) {
+    const label = pagefindDialog?.getAttribute("aria-label");
+    if (label) input.setAttribute("aria-label", label);
     input.focus();
     input.select?.();
     return true;

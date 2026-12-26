@@ -11,7 +11,10 @@ for (const [path, query, id] of [
     const fragment = `#${encodeURIComponent(id)}`;
     const result = page.locator(`#pagefind-search a[href="${path}${fragment}"]`);
     await page.keyboard.press("Control+k");
-    await page.locator(".pagefind-ui__search-input").fill(query);
+    const input = page.locator(".pagefind-ui__search-input");
+    await expect(input).toHaveAccessibleName(path.startsWith("/ja/") ? "サイト内検索" : "Search this site");
+    await expect(input).toBeFocused();
+    await input.fill(query);
     await expect(result).toBeVisible();
     // Re-selecting the current fragment does not emit a second hashchange.
     for (const action of ["keyboard", "click"]) {
