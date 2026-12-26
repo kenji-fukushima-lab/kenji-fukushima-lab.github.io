@@ -17,12 +17,10 @@ def config_signature(path):
 
 
 def stop(process):
-    if process.poll() is not None:
-        return
+    # Helpers can still be in the process group after Jekyll itself has exited.
     try:
         os.killpg(process.pid, signal.SIGTERM)
     except ProcessLookupError:
-        # Jekyll may exit between poll() and signalling its process group.
         process.wait()
         return
     try:
@@ -49,22 +47,19 @@ def main():
 
     signal.signal(signal.SIGINT, request_stop)
     signal.signal(signal.SIGTERM, request_stop)
-    process = None
-    try:
-        while not stopping:
-            signature = config_signature(config)
-            process = subprocess.Popen(command, start_new_session=True)
+    while not stopping:
+        signature = config_signature(config)
+        process = subprocess.Popen(command, start_new_session=True)
+        try:
             while not stopping and process.poll() is None:
                 time.sleep(0.25)
                 updated = config_signature(config)
                 if updated is not None and updated != signature:
                     print("Site configuration changed; restarting Jekyll.", flush=True)
-                    stop(process)
                     break
             else:
                 return 0 if stopping else process.wait()
-    finally:
-        if process is not None:
+        finally:
             stop(process)
     return 0
 

@@ -3,6 +3,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from textwrap import dedent
 import time
 import unittest
 
@@ -19,6 +20,36 @@ def wait_for(predicate, timeout=5):
 
 
 class DevServerTest(unittest.TestCase):
+    def test_unexpected_exit_stops_remaining_helpers_and_preserves_status(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            bundle = root / "bundle"
+            bundle.write_text(f"#!{sys.executable}\n" + dedent("""\
+                import os
+                from pathlib import Path
+                import signal
+
+                def stop(*_):
+                    Path("stopped").touch()
+                    raise SystemExit(0)
+
+                reader, writer = os.pipe()
+                if os.fork() == 0:
+                    signal.signal(signal.SIGTERM, stop)
+                    signal.alarm(5)  # Bound the helper lifetime even on a regression.
+                    os.write(writer, b"1")
+                    signal.pause()
+
+                os.close(writer)
+                raise SystemExit(17 if os.read(reader, 1) == b"1" else 1)
+            """))
+            bundle.chmod(0o755)
+            env = {**os.environ, "PATH": f"{root}{os.pathsep}{os.environ['PATH']}"}
+            result = subprocess.run([sys.executable, str(ROOT / "bin/serve.py")],
+                                    cwd=root, env=env, timeout=5)
+            self.assertEqual(17, result.returncode)
+            wait_for((root / "stopped").exists)
+
     def test_startup_preserves_tracked_and_untracked_lockfiles(self):
         for tracked in (False, True):
             with self.subTest(tracked=tracked), tempfile.TemporaryDirectory() as directory:
