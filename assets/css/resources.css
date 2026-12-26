@@ -50,6 +50,22 @@
   text-underline-offset: 0.16em;
 }
 
+/* Let the linked logo span the repository name and description. */
+.resources-content .repo-with-logo {
+  position: relative;
+  min-height: 56px;
+  padding-inline-start: 66px;
+  justify-content: center;
+}
+
+.repo-with-logo .repo-logo {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  border-radius: 6px;
+}
+
 .resources-content .repo-compact-about {
   color: color-mix(in srgb, var(--global-text-color) 84%, var(--global-bg-color));
 }
