@@ -16,3 +16,30 @@ for (const [prefix, label, institute, progress] of [
     await expect(nav.locator("[aria-current]")).toHaveAttribute("aria-current", "location");
   });
 }
+
+for (const [prefix, toggleName, searchName, blockJQuery] of [
+  ["", "Toggle navigation", "Search this site", false],
+  ["/ja", "メニューを開閉", "サイト内検索", true],
+]) {
+  test(`mobile navigation opens and closes with the keyboard at ${prefix || "/"}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    if (blockJQuery) await page.route("**/jquery@*/**", (route) => route.abort());
+    await page.goto(`${prefix}/people/`);
+    const toggle = page.getByRole("button", { name: toggleName });
+    const menu = page.locator("#navbarNav");
+    await toggle.press("Enter");
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(menu).toHaveClass(/\bshow\b/);
+    await menu.getByRole("link").first().press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await toggle.press("Space");
+    await expect(menu).toHaveClass(/\bshow\b/);
+    await menu.getByRole("button", { name: searchName }).click();
+    await expect(page.locator(".pagefind-ui__search-input")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(toggle).toBeFocused();
+    await expect(menu).toBeHidden();
+  });
+}

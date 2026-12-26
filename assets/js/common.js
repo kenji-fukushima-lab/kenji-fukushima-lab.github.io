@@ -1,4 +1,30 @@
-$(document).ready(function () {
+function setupMobileNavigation() {
+  const navbar = document.getElementById("navbar");
+  const toggle = navbar?.querySelector(".navbar-toggler");
+  const menu = document.getElementById("navbarNav");
+  if (!toggle || !menu) return;
+
+  // Bootstrap's collapse plugin is unavailable if the jQuery CDN fails.
+  if (!window.jQuery?.fn?.collapse) {
+    toggle.addEventListener("click", () => {
+      const expanded = menu.classList.toggle("show");
+      toggle.classList.toggle("collapsed", !expanded);
+      toggle.setAttribute("aria-expanded", String(expanded));
+    });
+  }
+
+  navbar.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || event.defaultPrevented || !menu.classList.contains("show")) return;
+    if (!toggle.getClientRects().length || menu.querySelector(".dropdown-menu.show")) return;
+    event.preventDefault();
+    toggle.click();
+    toggle.focus();
+  });
+}
+
+setupMobileNavigation();
+
+window.jQuery?.(function ($) {
   // add toggle functionality to abstract, award and bibtex buttons
   $(document).on("click", "a.abstract", function () {
     $(this).parent().parent().find(".abstract.hidden").toggleClass("open");
