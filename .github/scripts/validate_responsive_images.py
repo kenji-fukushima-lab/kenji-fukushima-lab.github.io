@@ -4,10 +4,32 @@
 import argparse
 from html.parser import HTMLParser
 from pathlib import Path
+import re
 import sys
 from urllib.parse import unquote, urlsplit
 
 from PIL import Image
+
+
+URL_TOKEN = re.compile(r"[^,\s]\S*", re.ASCII)
+
+
+def width_candidates(source):
+    # Commas inside a URL (including a data URL) belong to that URL. Look for
+    # the candidate separator only after consuming the URL token.
+    offset = 0
+    while match := URL_TOKEN.search(source, offset):
+        raw_url = match.group()
+        offset = match.end()
+        if raw_url.endswith(","):
+            continue  # No descriptor.
+        end = source.find(",", offset)
+        if end < 0:
+            end = len(source)
+        descriptors = source[offset:end].split()
+        if len(descriptors) == 1 and descriptors[0].endswith("w"):
+            yield raw_url, descriptors[0]
+        offset = end + 1
 
 
 class ImageValidator(HTMLParser):
@@ -20,26 +42,20 @@ class ImageValidator(HTMLParser):
         self.checked = 0
 
     def handle_starttag(self, tag, attrs):
-        attributes = dict(attrs)
-        for attribute in ("srcset", "imagesrcset"):
-            source = attributes.get(attribute) or ""
-            self._validate_srcset(source)
+        for attribute, source in attrs:
+            if source and attribute in ("srcset", "imagesrcset"):
+                self._validate_srcset(source)
 
     def _validate_srcset(self, source):
-        if source.startswith("data:"):
-            return
         widths = set()
-        for candidate in source.split(","):
-            parts = candidate.split()
-            if len(parts) != 2 or not parts[1].endswith("w"):
-                continue
-            url = urlsplit(parts[0])
-            if url.scheme or url.netloc:
-                continue
+        for raw_url, descriptor in width_candidates(source):
             try:
-                width = int(parts[1][:-1])
+                url = urlsplit(raw_url)
+                if url.scheme or url.netloc:
+                    continue
+                width = int(descriptor[:-1]) if re.fullmatch(r"[0-9]+w", descriptor) else 0
                 if width <= 0 or width in widths:
-                    raise ValueError(f"invalid or duplicate width descriptor {parts[1]}")
+                    raise ValueError(f"invalid or duplicate width descriptor {descriptor}")
                 widths.add(width)
                 decoded = unquote(url.path)
                 image = ((self.root / decoded.lstrip("/")) if decoded.startswith("/") else (self.page.parent / decoded)).resolve()
@@ -53,7 +69,7 @@ class ImageValidator(HTMLParser):
                     raise ValueError(f"declares {width}w but generated width is {actual}px")
                 self.checked += 1
             except (OSError, ValueError) as error:
-                self.errors.append(f"{self.page.relative_to(self.root)}: {parts[0]}: {error}")
+                self.errors.append(f"{self.page.relative_to(self.root)}: {raw_url}: {error}")
 
 
 def validate_site(root):

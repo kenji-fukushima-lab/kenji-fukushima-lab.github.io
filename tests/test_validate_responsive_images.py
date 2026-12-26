@@ -47,6 +47,28 @@ class ResponsiveImageValidationTest(unittest.TestCase):
             self.assertEqual(1, len(errors))
             self.assertIn("duplicate width descriptor", errors[0])
 
+    def test_checks_local_candidates_after_data_urls_and_keeps_embedded_commas(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.site(root, '<img srcset="data:image/png;base64,ignored 1w, /missing.webp 400w">'
+                      '<img srcset="/small,wide.webp 200w">'
+                      '<link rel="preload" imagesrcset="/small.webp?crop=1,2 200w">')
+            (root / "small,wide.webp").write_bytes((root / "small.webp").read_bytes())
+            errors, checked = MODULE.validate_site(root)
+            self.assertEqual(2, checked)
+            self.assertEqual(1, len(errors))
+            self.assertIn("/missing.webp", errors[0])
+
+    def test_widths_require_ascii_digits_even_when_python_can_parse_them(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.site(root, '<img srcset="/small.webp +200w"><img srcset="/small.webp 2_00w">'
+                      '<img srcset="/small.webp ２００w"><img srcset="/small.webp 0200w">')
+            errors, checked = MODULE.validate_site(root)
+            self.assertEqual(1, checked)
+            self.assertEqual(3, len(errors))
+            self.assertTrue(all("invalid or duplicate width descriptor" in error for error in errors))
+
     def test_skips_data_external_and_non_width_candidates(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
