@@ -17,6 +17,17 @@ def sitemap(*urls: str) -> str:
 
 
 class ValidateGeneratedSitemapTest(unittest.TestCase):
+    def test_reports_unsupported_xml_encodings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "sitemap.xml"
+            for encoding in ("unknown-encoding", "UTF-7"):
+                with self.subTest(encoding=encoding):
+                    path.write_text(f'<?xml version="1.0" encoding="{encoding}"?>' + sitemap("https://example.test/"))
+                    errors = MODULE.validate_sitemap(path, root, "https://example.test")
+                    self.assertEqual(1, len(errors))
+                    self.assertIn("cannot read sitemap", errors[0])
+
     def test_requires_a_urlset_and_one_location_per_url(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -54,9 +65,45 @@ class ValidateGeneratedSitemapTest(unittest.TestCase):
             site_dir = Path(directory)
             (site_dir / "日本語").mkdir()
             (site_dir / "日本語" / "index.html").write_text("ok")
+            (site_dir / "100% complete.html").write_text("ok")
             sitemap_path = site_dir / "sitemap.xml"
-            sitemap_path.write_text(sitemap("https://example.test/%E6%97%A5%E6%9C%AC%E8%AA%9E/"))
+            sitemap_path.write_text(
+                sitemap("https://example.test/%E6%97%A5%E6%9C%AC%E8%AA%9E/", "https://example.test/100%25%20complete.html")
+            )
             self.assertEqual([], MODULE.validate_sitemap(sitemap_path, site_dir, "https://example.test"))
+
+    def test_rejects_malformed_locations_even_when_normalization_finds_a_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "ja").mkdir()
+            (root / "ja" / "index.html").touch()
+            for name in ("a b.html", "100%.html", "bad%zz.html", "\ufffd.html"):
+                (root / name).touch()
+            path = root / "sitemap.xml"
+            for location in (
+                "ja/?", "ja/#", "j\ta/", "ja/<other/>ignored", "ja/../ja/", "ja/./", "ja//",
+                "ja%2Findex.html", "ja%5Cindex.html", "a b.html", "100%.html", "bad%zz.html", "%ff.html",
+            ):
+                with self.subTest(location=location):
+                    path.write_text(sitemap(f"https://example.test/{location}"))
+                    errors = MODULE.validate_sitemap(path, root, "https://example.test")
+                    self.assertEqual(1, len(errors))
+                    self.assertNotIn("generated file is missing", errors[0])
+
+    def test_rejects_distinct_locations_that_repeat_the_same_page(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "ja").mkdir()
+            (root / "ja" / "index.html").touch()
+            path = root / "sitemap.xml"
+            path.write_text(
+                sitemap("https://example.test/ja/", "https://example.test/ja/index.html", "https://example.test/%6Aa/")
+            )
+            errors = MODULE.validate_sitemap(path, root, "https://example.test")
+            self.assertEqual(2, len(errors))
+            for error in errors:
+                self.assertIn("same generated file", error)
+                self.assertIn("https://example.test/ja/", error)
 
     def test_accepts_urls_with_matching_generated_files(self):
         with tempfile.TemporaryDirectory() as directory:

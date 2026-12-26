@@ -304,6 +304,11 @@ runner replaces its previous reports. CI additionally checks generated local
 links with Lychee. Passing these validators alone does not claim UI, Lighthouse,
 external-link or live-deployment verification.
 
+The sitemap validator expects one URL per generated file. For example,
+`/ja/` and `/ja/index.html` refer to the same page. Use the canonical
+permalink and encode spaces as `%20`. Malformed percent escapes, dot segments,
+queries, and fragments fail validation.
+
 Responsive image generation, figures, Markdown images, blog thumbnails, and
 preload hints share
 `_plugins/responsive_image_manifest.rb`. Descriptors use actual dimensions;

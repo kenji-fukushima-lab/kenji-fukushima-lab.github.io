@@ -29,7 +29,7 @@ def validate_feed(path: Path) -> list[str]:
     errors: list[str] = []
     try:
         root = ET.parse(path).getroot()
-    except (OSError, ET.ParseError) as error:
+    except (OSError, ET.ParseError, LookupError, ValueError) as error:
         return [f"{path}: invalid XML: {error}"]
 
     if root.tag != f"{{{ATOM_NAMESPACE}}}feed":

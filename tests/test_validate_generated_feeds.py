@@ -33,6 +33,13 @@ class GeneratedFeedValidationTest(unittest.TestCase):
     def test_accepts_a_well_formed_atom_feed(self):
         self.assertEqual([], self.validate(VALID_FEED))
 
+    def test_reports_unsupported_xml_encodings(self):
+        for encoding in (b"unknown-encoding", b"UTF-7"):
+            with self.subTest(encoding=encoding):
+                errors = self.validate(VALID_FEED.replace(b"utf-8", encoding))
+                self.assertEqual(1, len(errors))
+                self.assertIn("invalid XML", errors[0])
+
     def test_requires_an_absolute_https_self_link(self):
         for href in (b"", b"/feed.xml", b"http://example.test/feed.xml"):
             with self.subTest(href=href):
