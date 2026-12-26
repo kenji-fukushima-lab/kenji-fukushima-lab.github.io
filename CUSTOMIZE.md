@@ -80,9 +80,11 @@ into `_profiles/current_members/` using a stable filename. Set the member's
 other than `github`. The issue automation normalizes supported IDs/handles;
 editing Markdown directly does not run that normalization.
 
-The people cards display populated profile links, including Instagram, Facebook,
-and YouTube. Names may contain quotes; link URLs must use URL encoding for raw
-double quotes or whitespace.
+The people cards display populated links in the order defined in
+[`_data/profile_links.yml`](_data/profile_links.yml). The `people` section of
+each language's `strings.yml` supplies the labels. Japanese link labels use
+`name_native` when available. Names may contain quotes. Use URL encoding for
+double quotes and whitespace in links.
 
 - Choose `position_key` from `positions` in both
   [\_data/en-us/strings.yml](_data/en-us/strings.yml) and

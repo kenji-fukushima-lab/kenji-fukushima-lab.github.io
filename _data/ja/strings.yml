@@ -129,6 +129,19 @@ search:
 site_description: 国立遺伝学研究所 植物進化研究室のウェブサイト
 
 # [add] added at 2025-5-14
+people:
+  placeholder: あなたのお名前
+  profile: "{name}の{service}プロフィール"
+  email:
+    tooltip: メール
+    label: "{name}にメールを送る"
+  website:
+    tooltip: Webサイト
+    label: "{name}のWebサイト"
+  amazon_author:
+    tooltip: Amazon著者ページ
+    label: "{name}のAmazon著者ページ"
+
 positions:
   professor: 教授
   associate_professor: 准教授

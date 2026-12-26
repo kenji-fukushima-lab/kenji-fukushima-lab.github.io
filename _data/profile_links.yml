@@ -1,0 +1,43 @@
+# Display order for the people cards. The two custom SVG icons live in the layout.
+- field: email
+  prefix: "mailto:"
+  icon: fas fa-envelope
+- field: website
+  icon: fas fa-globe
+- field: orcid
+  name: ORCID
+  icon: ai ai-orcid
+- field: google_scholar
+  name: Google Scholar
+  icon: ai ai-google-scholar
+- field: github
+  name: GitHub
+  prefix: https://github.com/
+  icon: fab fa-github
+- field: linkedin
+  name: LinkedIn
+  icon: fab fa-linkedin
+- field: twitter
+  name: X
+  icon: fab fa-x-twitter
+- field: instagram
+  name: Instagram
+  icon: fab fa-instagram
+- field: facebook
+  name: Facebook
+  icon: fab fa-facebook
+- field: youtube
+  name: YouTube
+  icon: fab fa-youtube
+- field: researchgate
+  name: ResearchGate
+  icon: fab fa-researchgate
+- field: amazon
+  name: Amazon
+  icon: fab fa-amazon
+- field: amazon_author
+  icon: fab fa-amazon
+- field: researchmap
+  name: researchmap
+- field: tayo
+  name: Tayo

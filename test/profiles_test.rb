@@ -3,6 +3,7 @@
 require 'minitest/autorun'
 require 'jekyll'
 require 'nokogiri'
+require 'yaml'
 
 class ProfilesTest < Minitest::Test
   module Filters
@@ -15,11 +16,13 @@ class ProfilesTest < Minitest::Test
     end
   end
 
-  def render_profile(profile, language)
+  def render_profile(profile, language, positions: ['researcher'])
     source = File.read('_layouts/profiles.liquid').sub(/\A---.*?---\s*/m, '')
+    strings = YAML.safe_load_file("_data/#{language}/strings.yml").merge('positions' => {})
+    data = {language => {'strings' => strings}, 'profile_links' => YAML.safe_load_file('_data/profile_links.yml')}
     context = {
-      'page' => {'position_order' => ['researcher'], 'lang' => language},
-      'site' => {'active_lang' => language, 'profiles' => [profile], 'data' => {language => {'strings' => {'positions' => {}}}}}
+      'page' => {'position_order' => positions, 'lang' => language},
+      'site' => {'active_lang' => language, 'profiles' => [profile], 'data' => data}
     }
     output = Liquid::Template.parse(source).render!(context, filters: [Jekyll::Filters, Filters])
     Nokogiri::HTML.fragment(output)
@@ -54,9 +57,41 @@ class ProfilesTest < Minitest::Test
         link = document.at_css('a.people-social-link')
         assert_equal url, link['href']
         assert_equal label, link['data-tooltip']
-        assert_equal "#{label} profile of Member", link['aria-label']
+        expected = language == 'ja' ? "Memberの#{label}プロフィール" : "#{label} profile of Member"
+        assert_equal expected, link['aria-label']
         refute_nil link.at_css(".fa-#{field}[aria-hidden=true]")
       end
     end
+  end
+
+  def test_localized_link_labels_prefer_native_names_in_japanese
+    profile = {
+      'name' => 'Alice Example', 'name_native' => '例 "アリス"', 'path' => 'current_members/alice.md',
+      'position_key' => 'researcher', 'email' => 'alice@example.org', 'website' => 'https://example.org/',
+      'github' => 'alice', 'amazon_author' => 'https://example.org/author'
+    }
+    ja = render_profile(profile, 'ja').css('.people-social-link')
+    en = render_profile(profile, 'en-us').css('.people-social-link')
+    assert_equal ['例 "アリス"にメールを送る', '例 "アリス"のWebサイト', '例 "アリス"のGitHubプロフィール',
+                  '例 "アリス"のAmazon著者ページ'], ja.map { |link| link['aria-label'] }
+    assert_equal ['Email Alice Example', 'Website of Alice Example', 'GitHub profile of Alice Example',
+                  'Amazon author page of Alice Example'], en.map { |link| link['aria-label'] }
+    assert_equal en.map { |link| link['href'] }, ja.map { |link| link['href'] }
+  end
+
+  def test_blank_links_are_omitted_and_legacy_amazon_link_takes_precedence
+    profile = {'name' => 'Member', 'path' => 'current_members/member.md', 'position_key' => 'researcher',
+               'github' => '  ', 'email' => '', 'website' => ''}
+    assert_empty render_profile(profile, 'ja').css('.people-meta')
+    profile.merge!('amazon' => 'https://example.org/legacy', 'amazon_author' => 'https://example.org/author')
+    assert_equal ['https://example.org/legacy'], render_profile(profile, 'ja').css('a').map { |link| link['href'] }
+  end
+
+  def test_recruitment_placeholder_is_localized_without_exposing_future_members
+    profile = {'name' => 'Your Name', 'path' => '_profiles/template/template.md', 'position_key' => 'future'}
+    assert_equal 'あなたのお名前', render_profile(profile, 'ja', positions: ['future']).at_css('h2').text.strip
+    assert_equal 'Your Name', render_profile(profile, 'en-us', positions: ['future']).at_css('h2').text.strip
+    profile['path'] = '_profiles/current_members/future.md'
+    assert_empty render_profile(profile, 'ja', positions: ['future']).css('.people-card')
   end
 end

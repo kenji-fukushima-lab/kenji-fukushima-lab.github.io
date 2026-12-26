@@ -4,226 +4,63 @@ layout: page
 <link rel="stylesheet" href="{{ '/assets/css/profiles.css' | relative_url | bust_file_cache }}">
 <div class="post">
   <article class="people-list">
-    {% assign position_order = page.position_order %}
-    {% assign profiles = site.profiles %}
+    {% assign strings = site.data[site.active_lang].strings %}
+    {% assign labels = strings.people %}
     {% assign sorted_profiles = '' | split: '' %}
-
-    {% for position in position_order %}
-      {% for profile in profiles %}
-        {% assign show_profile = true %}
-        {% assign is_template_profile = false %}
-        {% if profile.path contains 'template/template.md' %}
-          {% assign is_template_profile = true %}
-        {% endif %}
-        {% if profile.position_key == 'future' and is_template_profile == false %}
-          {% assign show_profile = false %}
-        {% endif %}
-        {% unless profile.path contains 'current_members/' or is_template_profile %}
-          {% assign show_profile = false %}
+    {% for position in page.position_order %}
+      {% for profile in site.profiles %}
+        {% if profile.position_key != position %}{% continue %}{% endif %}
+        {% unless profile.path contains 'template/template.md' %}
+          {% unless profile.path contains 'current_members/' %}{% continue %}{% endunless %}
+          {% if position == 'future' %}{% continue %}{% endif %}
         {% endunless %}
-        {% if profile.position_key == position and show_profile %}
-          {% assign sorted_profiles = sorted_profiles | push: profile %}
-        {% endif %}
+        {% assign sorted_profiles = sorted_profiles | push: profile %}
       {% endfor %}
     {% endfor %}
 
-    {% assign lang = page.lang | default: site.lang | default: 'en-us' %}
-    {% if site.active_lang == 'ja' %}
-      {% assign email_tooltip = 'メール' %}
-      {% assign website_tooltip = 'Webサイト' %}
-      {% assign orcid_tooltip = 'ORCID' %}
-      {% assign google_scholar_tooltip = 'Google Scholar' %}
-      {% assign github_tooltip = 'GitHub' %}
-      {% assign linkedin_tooltip = 'LinkedIn' %}
-      {% assign x_tooltip = 'X' %}
-      {% assign researchgate_tooltip = 'ResearchGate' %}
-      {% assign amazon_tooltip = 'Amazon' %}
-      {% assign amazon_author_tooltip = 'Amazon著者ページ' %}
-      {% assign researchmap_tooltip = 'researchmap' %}
-      {% assign tayo_tooltip = 'Tayo' %}
-    {% else %}
-      {% assign email_tooltip = 'Email' %}
-      {% assign website_tooltip = 'Website' %}
-      {% assign orcid_tooltip = 'ORCID' %}
-      {% assign google_scholar_tooltip = 'Google Scholar' %}
-      {% assign github_tooltip = 'GitHub' %}
-      {% assign linkedin_tooltip = 'LinkedIn' %}
-      {% assign x_tooltip = 'X' %}
-      {% assign researchgate_tooltip = 'ResearchGate' %}
-      {% assign amazon_tooltip = 'Amazon' %}
-      {% assign amazon_author_tooltip = 'Amazon Author Page' %}
-      {% assign researchmap_tooltip = 'researchmap' %}
-      {% assign tayo_tooltip = 'Tayo' %}
-    {% endif %}
-
     {% for profile in sorted_profiles %}
+      {% assign profile_name = profile.name | strip_html | strip %}
+      {% if profile.path contains 'template/template.md' %}
+        {% assign profile_name = labels.placeholder %}
+      {% endif %}
+      {% assign native_name = profile.name_native | strip_html | strip %}
+      {% assign link_name = profile_name %}
+      {% if site.active_lang == 'ja' and native_name != '' %}
+        {% assign link_name = native_name %}
+      {% endif %}
       <div class="people-card">
         {% if profile.image %}
           {% assign profile_image_path = profile.image | prepend: 'assets/img/' %}
-          {% assign profile_image_alt = profile.name | strip_html %}
           <div class="people-avatar-wrapper">
-            {% include figure.liquid path=profile_image_path class="rounded people-avatar" width="96" alt=profile_image_alt %}
+            {% include figure.liquid path=profile_image_path class="rounded people-avatar" width="96" alt=profile_name %}
           </div>
         {% endif %}
         <div class="people-card-body">
           <h2 class="people-name">
-            {{ profile.name | strip_html | escape_once }}
-            {% if site.active_lang == 'ja' and profile.name_native %}
-              <span class="people-name-native">{{ profile.name_native | strip_html | escape_once }}</span>
+            {{ profile_name | escape_once }}
+            {% if site.active_lang == 'ja' and native_name != '' %}
+              <span class="people-name-native">{{ native_name | escape_once }}</span>
             {% endif %}
           </h2>
 
-          {% assign position = site.data[lang].strings.positions[profile.position_key] %}
-          {% assign profile_name = profile.name | strip_html | strip | escape_once %}
-          {% assign has_social_links = false %}
-          {% if profile.email
-            or profile.website
-            or profile.orcid
-            or profile.google_scholar
-            or profile.github
-            or profile.linkedin
-            or profile.twitter
-            or profile.researchgate
-            or profile.instagram
-            or profile.facebook
-            or profile.youtube
-            or profile.amazon
-            or profile.amazon_author
-            or profile.researchmap
-            or profile.tayo
-          %}
-            {% assign has_social_links = true %}
-          {% endif %}
-
-          {% if position or has_social_links %}
-            <div class="people-meta">
-              {% if position %}
-                <span class="people-position">{{ position }}</span>
-              {% endif %}
-              <div class="social-icons people-social-icons">
-                {% if profile.email -%}
-                  <a
-                    href="mailto:{{ profile.email | escape_once }}"
-                    class="people-social-link"
-                    data-tooltip="{{ email_tooltip }}"
-                    aria-label="Email {{ profile_name }}"
-                    ><i class="fas fa-envelope" aria-hidden="true"></i
-                  ></a>
-                {%- endif %}
-                {% if profile.website -%}
-                  <a
-                    href="{{ profile.website | escape_once }}"
-                    class="people-social-link"
-                    data-tooltip="{{ website_tooltip }}"
-                    aria-label="Website of {{ profile_name }}"
-                    ><i class="fas fa-globe" aria-hidden="true"></i
-                  ></a>
-                {%- endif %}
-                {% if profile.orcid -%}
-                  <a
-                    href="{{ profile.orcid | escape_once }}"
-                    class="people-social-link"
-                    data-tooltip="{{ orcid_tooltip }}"
-                    aria-label="ORCID profile of {{ profile_name }}"
-                    ><i class="ai ai-orcid" aria-hidden="true"></i
-                  ></a>
-                {%- endif %}
-                {% if profile.google_scholar -%}
-                  <a
-                    href="{{ profile.google_scholar | escape_once }}"
-                    class="people-social-link"
-                    data-tooltip="{{ google_scholar_tooltip }}"
-                    aria-label="Google Scholar profile of {{ profile_name }}"
-                    ><i class="ai ai-google-scholar" aria-hidden="true"></i
-                  ></a>
-                {%- endif %}
-                {% if profile.github -%}
-                  <a
-                    href="https://github.com/{{ profile.github | escape_once }}"
-                    class="people-social-link"
-                    data-tooltip="{{ github_tooltip }}"
-                    aria-label="GitHub profile of {{ profile_name }}"
-                    ><i class="fab fa-github" aria-hidden="true"></i
-                  ></a>
-                {%- endif %}
-                {% if profile.linkedin -%}
-                  <a
-                    href="{{ profile.linkedin | escape_once }}"
-                    class="people-social-link"
-                    data-tooltip="{{ linkedin_tooltip }}"
-                    aria-label="LinkedIn profile of {{ profile_name }}"
-                    ><i class="fab fa-linkedin" aria-hidden="true"></i
-                  ></a>
-                {%- endif %}
-                {% if profile.twitter -%}
-                  <a
-                    href="{{ profile.twitter | escape_once }}"
-                    class="people-social-link"
-                    data-tooltip="{{ x_tooltip }}"
-                    aria-label="X profile of {{ profile_name }}"
-                    ><i class="fab fa-x-twitter" aria-hidden="true"></i
-                  ></a>
-                {%- endif %}
-                {% if profile.instagram -%}
-                  <a
-                    href="{{ profile.instagram | escape_once }}"
-                    class="people-social-link"
-                    data-tooltip="Instagram"
-                    aria-label="Instagram profile of {{ profile_name }}"
-                    ><i class="fab fa-instagram" aria-hidden="true"></i
-                  ></a>
-                {%- endif %}
-                {% if profile.facebook -%}
-                  <a
-                    href="{{ profile.facebook | escape_once }}"
-                    class="people-social-link"
-                    data-tooltip="Facebook"
-                    aria-label="Facebook profile of {{ profile_name }}"
-                    ><i class="fab fa-facebook" aria-hidden="true"></i
-                  ></a>
-                {%- endif %}
-                {% if profile.youtube -%}
-                  <a
-                    href="{{ profile.youtube | escape_once }}"
-                    class="people-social-link"
-                    data-tooltip="YouTube"
-                    aria-label="YouTube profile of {{ profile_name }}"
-                    ><i class="fab fa-youtube" aria-hidden="true"></i
-                  ></a>
-                {%- endif %}
-                {% if profile.researchgate -%}
-                  <a
-                    href="{{ profile.researchgate | escape_once }}"
-                    class="people-social-link"
-                    data-tooltip="{{ researchgate_tooltip }}"
-                    aria-label="ResearchGate profile of {{ profile_name }}"
-                    ><i class="fab fa-researchgate" aria-hidden="true"></i
-                  ></a>
-                {%- endif %}
-                {% if profile.amazon -%}
-                  <a
-                    href="{{ profile.amazon | escape_once }}"
-                    class="people-social-link"
-                    data-tooltip="{{ amazon_tooltip }}"
-                    aria-label="Amazon profile of {{ profile_name }}"
-                    ><i class="fab fa-amazon" aria-hidden="true"></i
-                  ></a>
-                {%- elsif profile.amazon_author -%}
-                  <a
-                    href="{{ profile.amazon_author | escape_once }}"
-                    class="people-social-link"
-                    data-tooltip="{{ amazon_author_tooltip }}"
-                    aria-label="Amazon author page of {{ profile_name }}"
-                    ><i class="fab fa-amazon" aria-hidden="true"></i
-                  ></a>
-                {%- endif %}
-                {% if profile.researchmap -%}
-                  <a
-                    href="{{ profile.researchmap | escape_once }}"
-                    class="people-social-link"
-                    data-tooltip="{{ researchmap_tooltip }}"
-                    aria-label="researchmap profile of {{ profile_name }}"
-                  >
+          {% assign position = strings.positions[profile.position_key] %}
+          {% assign amazon = profile.amazon | strip %}
+          {% capture links %}
+            {% for service in site.data.profile_links %}
+              {% assign field = service.field %}
+              {% assign value = profile[field] | strip %}
+              {% if value == '' %}{% continue %}{% endif %}
+              {% if field == 'amazon_author' and amazon != '' %}{% continue %}{% endif %}
+              {% assign tooltip = labels[field].tooltip | default: service.name %}
+              {% assign label = labels[field].label | default: labels.profile | replace: '{service}', tooltip | replace: '{name}', link_name %}
+              <a
+                href="{{ service.prefix }}{{ value | escape_once }}"
+                class="people-social-link"
+                data-tooltip="{{ tooltip | escape_once }}"
+                aria-label="{{ label | escape_once }}"
+              >
+                {% case field %}
+                  {% when 'researchmap' %}
                     <svg class="people-social-svg" viewBox="0 0 32 32" aria-hidden="true">
                       <path
                         fill="currentColor"
@@ -231,15 +68,7 @@ layout: page
                         d="M6 2h6.1a4 4 0 0 1 2.32.74l14.1 10.03a3.95 3.95 0 0 1 0 6.46L14.42 29.26a4 4 0 0 1-2.32.74H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM6.8 20.5v-9.4h2.15v1.35c.7-1.1 1.75-1.6 3.15-1.5v2.3c-2.05-.2-3.05.8-3.05 2.9V20.5H6.8Zm6.0 0v-9.4h2.15v1.1c.6-.9 1.45-1.35 2.45-1.35 1.15 0 1.95.45 2.4 1.35.7-.9 1.55-1.35 2.65-1.35 1.95 0 2.85 1.3 2.85 3.5V20.5h-2.2v-5.7c0-1.25-.4-1.85-1.2-1.85-.95 0-1.5.75-1.5 2.1V20.5h-2.2v-5.7c0-1.25-.4-1.85-1.2-1.85-.95 0-1.95.75-1.95 2.1V20.5H12.8Z"
                       />
                     </svg>
-                  </a>
-                {%- endif %}
-                {% if profile.tayo -%}
-                  <a
-                    href="{{ profile.tayo | escape_once }}"
-                    class="people-social-link"
-                    data-tooltip="{{ tayo_tooltip }}"
-                    aria-label="Tayo profile of {{ profile_name }}"
-                  >
+                  {% when 'tayo' %}
                     <svg class="people-social-svg" viewBox="0 0 48 48" aria-hidden="true">
                       <path
                         fill="currentColor"
@@ -247,9 +76,21 @@ layout: page
                         d="M 15 2 L 24 2 L 24 3 L 26 3 L 26 4 L 27 4 L 27 5 L 28 5 L 28 7 L 29 7 L 29 9 L 32 9 L 32 10 L 35 10 L 35 11 L 36 11 L 36 12 L 38 12 L 38 14 L 39 14 L 39 15 L 40 15 L 40 18 L 41 18 L 41 23 L 40 23 L 40 25 L 39 25 L 39 27 L 38 27 L 38 29 L 39 29 L 39 30 L 40 30 L 40 33 L 41 33 L 41 38 L 40 38 L 40 41 L 39 41 L 39 42 L 38 42 L 38 43 L 37 43 L 37 44 L 36 44 L 36 45 L 34 45 L 34 46 L 21 46 L 21 45 L 19 45 L 19 44 L 17 44 L 17 43 L 16 43 L 16 42 L 14 42 L 14 41 L 13 41 L 13 39 L 12 39 L 12 38 L 11 38 L 11 36 L 10 36 L 10 34 L 9 34 L 9 8 L 10 8 L 10 6 L 11 6 L 11 5 L 12 5 L 12 4 L 13 4 L 13 3 L 15 3 Z M 20 10 L 22 10 L 22 11 L 23 11 L 23 17 L 31 17 L 31 18 L 33 18 L 33 22 L 32 22 L 32 23 L 31 23 L 31 24 L 23 24 L 23 30 L 24 30 L 24 31 L 25 31 L 25 32 L 31 32 L 31 33 L 32 33 L 32 34 L 33 34 L 33 37 L 32 37 L 32 38 L 31 38 L 31 39 L 25 39 L 25 38 L 22 38 L 22 37 L 20 37 L 20 36 L 19 36 L 19 35 L 18 35 L 18 33 L 17 33 L 17 31 L 16 31 L 16 11 L 17 11 L 17 10 L 19 10 L 19 9 L 20 9 Z"
                       />
                     </svg>
-                  </a>
-                {%- endif %}
-              </div>
+                  {% else %}
+                    <i class="{{ service.icon }}" aria-hidden="true"></i>
+                {% endcase %}
+              </a>
+            {% endfor %}
+          {% endcapture %}
+          {% assign links = links | strip %}
+          {% if position or links != '' %}
+            <div class="people-meta">
+              {% if position %}
+                <span class="people-position">{{ position }}</span>
+              {% endif %}
+              {% if links != '' %}
+                <div class="social-icons people-social-icons">{{ links }}</div>
+              {% endif %}
             </div>
           {% endif %}
         </div>

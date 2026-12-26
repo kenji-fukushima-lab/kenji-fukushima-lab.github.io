@@ -119,6 +119,18 @@ search:
   theme: Theme
 site_description: Website for the Fukushima lab
 # [add] added at 2025-5-14
+people:
+  placeholder: Your Name
+  profile: "{service} profile of {name}"
+  email:
+    tooltip: Email
+    label: "Email {name}"
+  website:
+    tooltip: Website
+    label: "Website of {name}"
+  amazon_author:
+    tooltip: Amazon Author Page
+    label: "Amazon author page of {name}"
 positions:
   professor: Professor
   associate_professor: Associate Professor
