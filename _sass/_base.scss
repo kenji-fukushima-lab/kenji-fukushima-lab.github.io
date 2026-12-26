@@ -466,6 +466,57 @@ html[data-theme="dark"] .pagefind-modal-shell__dialog {
 
 // Navbar customization
 
+#skip-to-main {
+  position: fixed;
+  z-index: 1100;
+  top: 0.5rem;
+  left: 0.5rem;
+  padding: 0.5rem 0.85rem;
+  border-radius: 0.4rem;
+  color: var(--global-button-text-color);
+  background: var(--global-theme-color);
+  outline: 2px solid var(--global-text-color);
+  outline-offset: 2px;
+  transition: none !important;
+
+  &:not(:focus) {
+    transform: translateY(-150%);
+  }
+}
+
+#main-content {
+  scroll-margin-top: 4.25rem;
+}
+
+#back-to-top {
+  // The theme and footer can override the widget's off-screen position.
+  &.hidden {
+    display: none;
+  }
+
+  button {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    color: inherit;
+    background: transparent;
+    cursor: pointer;
+
+    svg {
+      margin: 0;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--global-theme-color);
+      outline-offset: 3px;
+    }
+  }
+}
+
 .navbar {
   box-shadow: none;
   border-bottom: 1px solid var(--global-divider-color);

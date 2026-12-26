@@ -182,9 +182,23 @@
 
 {% if site.back_to_top %}
   <!-- Back to Top -->
+  {% capture back_to_top_button -%}
+    <button type="button" aria-label="{{ site.data[site.active_lang].strings.navigation.back_to_top | escape }}">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4.5 14.5 12 7l7.5 7.5-2 2L12 11l-5.5 5.5z"></path>
+      </svg>
+    </button>
+  {%- endcapture %}
   <script src="{{ '/assets/js/vanilla-back-to-top.min.js' | relative_url | bust_file_cache }}"></script>
   <script>
-    addBackToTop();
+    addBackToTop({
+      innerHTML: {{ back_to_top_button | jsonify }},
+      scrollDuration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 100,
+      onClickScrollTo() {
+        document.getElementById('navbar').focus({ preventScroll: true });
+        return 0;
+      },
+    });
   </script>
 {% endif %}
 

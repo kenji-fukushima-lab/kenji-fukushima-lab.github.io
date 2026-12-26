@@ -31,7 +31,7 @@
     {% include header.liquid %}
 
     <!-- Content -->
-    <div class="container mt-5" role="main" data-pagefind-body>
+    <div id="main-content" class="container mt-5" role="main" tabindex="-1" data-pagefind-body>
       {% if page.toc and page.toc.sidebar %}
         {% if page.toc.sidebar == 'right' %}
           <div class="row">

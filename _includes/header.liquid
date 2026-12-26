@@ -1,8 +1,10 @@
 {% assign navigation = site.data[site.active_lang].strings.navigation %}
 <header>
+  <a id="skip-to-main" href="#main-content">{{ navigation.skip }}</a>
   <!-- Nav Bar -->
   <nav
     id="navbar"
+    tabindex="-1"
     class="navbar navbar-light navbar-expand-sm {% if site.navbar_fixed %}fixed-top{% else %}sticky-top{% endif %}"
     aria-label="{{ navigation.label }}"
   >

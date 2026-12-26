@@ -72,6 +72,8 @@ newsletter:
   wait: "Please wait..."
 navigation:
   label: Main navigation
+  skip: Skip to main content
+  back_to_top: Back to top
   toggle: Toggle navigation
   institute: National Institute of Genetics website
   progress: Reading progress

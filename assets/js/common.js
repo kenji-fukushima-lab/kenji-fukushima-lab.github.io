@@ -24,6 +24,14 @@ function setupMobileNavigation() {
 
 setupMobileNavigation();
 
+document.getElementById("skip-to-main")?.addEventListener("click", (event) => {
+  // The publications page uses the URL fragment for its search query.
+  event.preventDefault();
+  const main = document.getElementById("main-content");
+  main.focus({ preventScroll: true });
+  main.scrollIntoView({ block: "start" });
+});
+
 // Keep disclosure state with each entry when the list is sorted or filtered.
 document.addEventListener("click", (event) => {
   const button = event.target.closest(".publication-entry .links button[aria-controls]");

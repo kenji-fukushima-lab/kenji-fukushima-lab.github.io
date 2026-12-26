@@ -1,5 +1,54 @@
 const { test, expect } = require("@playwright/test");
 
+for (const [prefix, skipName, topName] of [
+  ["", "Skip to main content", "Back to top"],
+  ["/ja", "本文へ移動", "ページの先頭へ戻る"],
+]) {
+  test(`keyboard shortcuts to the content and page top preserve publication searches at ${prefix || "/"}`, async ({ page }) => {
+    if (prefix) {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+    }
+    await page.goto(`${prefix}/publications/#plant`);
+    const skip = page.getByRole("link", { name: skipName });
+    const main = page.getByRole("main");
+    const navbar = page.locator("#navbar");
+    await expect(page.locator("#back-to-top")).toBeHidden();
+    await page.keyboard.press("Tab");
+    await expect(skip).toBeFocused();
+    await expect(skip).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Enter");
+    await expect(main).toBeFocused();
+    expect((await main.boundingBox()).y).toBeGreaterThanOrEqual((await navbar.boundingBox()).height);
+    await page.keyboard.press("Tab");
+    expect(await main.evaluate((node) => node.contains(document.activeElement))).toBe(true);
+
+    await page.evaluate(() => window.scrollTo(0, 500));
+    const back = page.getByRole("button", { name: topName });
+    await expect(back).toBeVisible();
+    await expect(back.locator("svg path")).toBeVisible();
+    await back.press(prefix ? "Space" : "Enter");
+    await expect(navbar).toBeFocused();
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+    await expect(page.locator("#back-to-top")).toBeHidden();
+    await expect(page.locator("#bibsearch")).toHaveValue("plant");
+    await expect(page).toHaveURL(/#plant$/);
+  });
+}
+
+test.describe("navigation without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("skip link reaches the main landmark below the fixed header", async ({ page }) => {
+    await page.goto("/people/");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    const main = page.getByRole("main");
+    await expect(main).toBeFocused();
+    expect((await main.boundingBox()).y).toBeGreaterThanOrEqual((await page.locator("#navbar").boundingBox()).height);
+  });
+});
+
 test("reading progress follows the scroll range when the blog is filtered and reset", async ({ page }) => {
   await page.addInitScript(() => {
     window.onload = () => (window.initialLoadHandled = true);
