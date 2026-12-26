@@ -120,9 +120,13 @@ module GeneratedSiteIndexes
     def page_lastmod(path, data)
       dependency_paths = Array(@sitemap_lastmod_dependencies[data["page_id"].to_s])
       source_paths = [path] + dependency_paths.map { |dependency| @source.join(dependency.to_s) }
-      git_times = source_paths.filter_map { |source_path| git_last_modified(source_path) }
-
-      ([parse_time(data["last_updated"])] + git_times).compact.max
+      times = source_paths.filter_map { |source_path| git_last_modified(source_path) }
+      times << parse_time(data["last_updated"])
+      if data["page_id"] == "blog"
+        lang = path.parent.basename.to_s
+        times << source_posts.filter_map { |post| post[:updated] if post[:lang] == lang }.max
+      end
+      times.compact.max
     end
 
     def git_last_modified(path)
@@ -232,7 +236,9 @@ module GeneratedSiteIndexes
     end
 
     def post_entries
-      source_posts.map do |post|
+      source_posts.filter_map do |post|
+        next if post[:excluded_from_sitemap]
+
         {
           :loc => absolute_url(post[:url]),
           :lastmod => post[:updated]
@@ -241,23 +247,12 @@ module GeneratedSiteIndexes
     end
 
     def archive_entries
-      entries = []
-
-      source_posts.group_by { |post| post[:lang] }.each do |lang, posts|
-        entries << {
-          :loc => absolute_url(localized_path(lang, "/blog/")),
-          :lastmod => posts.map { |post| post[:updated] }.max
-        }
-      end
-
-      source_posts.group_by { |post| [post[:lang], post[:year]] }.each do |(lang, year), posts|
-        entries << {
+      source_posts.group_by { |post| [post[:lang], post[:year]] }.map do |(lang, year), posts|
+        {
           :loc => absolute_url(localized_path(lang, "/blog/#{year}/")),
           :lastmod => posts.map { |post| post[:updated] }.max
         }
       end
-
-      entries
     end
 
     def source_posts
@@ -286,6 +281,7 @@ module GeneratedSiteIndexes
         :lang => lang,
         :year => date.strftime("%Y"),
         :url => localized_path(lang, url),
+        :excluded_from_sitemap => excluded_from_sitemap?(data),
         :title => data["title"].to_s.strip,
         :author => strip_html(data["author"].to_s),
         :date => date,

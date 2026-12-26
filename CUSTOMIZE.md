@@ -104,6 +104,10 @@ image rules, and review process. Direct edits belong in `_posts/ja/` or
 front matter. English submissions are supported even though the English blog
 is not currently advertised in navigation.
 
+To omit a published post from the sitemap, set `sitemap: false` in its front
+matter. A `robots` value containing `noindex` also excludes it. The post remains
+public and can still appear in blog listings, feeds, and navigation.
+
 For scheduled content, use `_scheduled/ja/` or `_scheduled/en-us/` with the same
 dated filename format. A future `date` delays publication in either `_posts`
 or `_scheduled`; the next successful eligible build publishes it. The daily

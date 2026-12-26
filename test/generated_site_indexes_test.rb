@@ -183,6 +183,53 @@ class GeneratedSiteIndexesTest < Minitest::Test
     end
   end
 
+  def test_blog_sitemap_respects_page_and_post_exclusions_without_hiding_published_posts_from_feeds
+    Dir.mktmpdir do |dir|
+      %w[en-us ja].each do |lang|
+        FileUtils.mkdir_p(File.join(dir, '_pages', lang))
+        FileUtils.mkdir_p(File.join(dir, '_posts', lang))
+        settings = lang == 'en-us' ? 'sitemap: false' : 'last_updated: 2024-01-01'
+        File.write(File.join(dir, '_pages', lang, 'blog.md'), <<~MD)
+          ---
+          page_id: blog
+          permalink: /blog/
+          #{settings}
+          ---
+        MD
+      end
+      File.write(File.join(dir, '_posts', 'en-us', '2025-03-01-public.md'), <<~MD)
+        ---
+        permalink: /blog/public/
+        ---
+      MD
+      { 'unlisted' => 'sitemap: false', 'noindex' => 'robots: NOINDEX, follow' }.each do |slug, setting|
+        File.write(File.join(dir, '_posts', 'ja', "2025-03-02-#{slug}.md"), <<~MD)
+          ---
+          date: 2025-03-02 00:00:00 +0900
+          permalink: /blog/#{slug}/
+          #{setting}
+          ---
+        MD
+      end
+      site = Jekyll::Site.new(Jekyll.configuration(
+        'source' => dir, 'destination' => File.join(dir, '_site'), 'plugins_dir' => [], 'plugins' => [],
+        'url' => 'https://example.test', 'baseurl' => '', 'default_lang' => 'en-us', 'languages' => %w[en-us ja],
+        'timezone' => 'Asia/Tokyo', 'time' => Time.utc(2025, 4, 1)
+      ))
+      site.read
+      builder = GeneratedSiteIndexes::Builder.new(site)
+      entries = Nokogiri::XML(builder.send(:build_sitemap_xml)).remove_namespaces!.xpath('//url').to_h do |entry|
+        [entry.at_xpath('loc').text, entry.at_xpath('lastmod')&.text]
+      end
+      refute entries.key?('https://example.test/blog/')
+      assert entries.key?('https://example.test/blog/public/')
+      assert_equal '2025-03-01T15:00:00Z', entries['https://example.test/ja/blog/']
+      refute entries.key?('https://example.test/ja/blog/unlisted/')
+      refute entries.key?('https://example.test/ja/blog/noindex/')
+      assert_equal %w[/ja/blog/noindex/ /ja/blog/unlisted/], builder.posts_by_lang_for_liquid['ja'].map { |post| post['url'] }.sort
+    end
+  end
+
   private
 
   def builder_for(dir)
