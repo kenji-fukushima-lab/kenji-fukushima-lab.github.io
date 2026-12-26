@@ -159,10 +159,17 @@ class GeneratedSiteIndexesTest < Minitest::Test
       site.read
       builder = GeneratedSiteIndexes::Builder.new(site)
       assert_equal 1, site.posts.docs.length
+      published = site.posts.docs.first.date
+      assert_equal '2026-08-31T00:00:00+09:00', published.iso8601
       posts_by_language = builder.posts_by_lang_for_liquid
       assert_equal ['/ja/custom/visible/'], posts_by_language.fetch('ja').map { |post| post['url'] }
+      assert_equal '2026-08-30T15:00:00Z', posts_by_language.fetch('ja').first.fetch('date')
+      assert_equal '2026-08-31', posts_by_language.fetch('ja').first.fetch('local_date')
+      assert_equal '2026-08-31T00:00:00+09:00', published.iso8601
       assert_empty posts_by_language.fetch('en-us')
       sitemap = builder.send(:build_sitemap_xml)
+      assert_equal '2026-08-31T00:00:00+09:00', published.iso8601
+      assert_includes sitemap, '<lastmod>2026-08-30T15:00:00Z</lastmod>'
       assert_includes sitemap, '/ja/custom/visible/'
       assert_includes sitemap, '/ja/blog/2026/'
       refute_includes sitemap, '/2099/'

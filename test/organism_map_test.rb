@@ -95,7 +95,7 @@ class OrganismMapGeneratorTest < Minitest::Test
       FileUtils.mkdir_p(File.join(source, '_bibliography'))
       path = File.join(source, '_bibliography', 'papers.bib')
       File.write(path, bibliography)
-      site = OpenStruct.new(source: source, data: {}, time: Time.utc(2026, 10, 23), config: {
+      site = OpenStruct.new(source: source, data: {}, time: Time.new(2026, 10, 23, 0, 0, 0, '+09:00').freeze, config: {
         'first_name' => 'Kenji', 'last_name' => 'Fukushima', 'scholar' => { 'bibliography' => 'papers.bib' }
       })
       yield site, path

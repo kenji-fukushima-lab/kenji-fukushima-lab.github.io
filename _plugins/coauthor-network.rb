@@ -111,7 +111,7 @@ module CoauthorNetwork
       end.first(80)
 
       site.data['coauthor_network'] = {
-        'generated_at' => (site.time || Time.now).utc.iso8601,
+        'generated_at' => (site.time || Time.now).getutc.iso8601,
         'focus_author' => display_name(focus_name),
         'focus_author_key' => focus_key,
         'stats' => {

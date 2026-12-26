@@ -89,7 +89,7 @@ module GeneratedSiteIndexes
       deduped.each do |entry|
         lines << %(  <url>)
         lines << %(    <loc>#{xml_escape(entry[:loc])}</loc>)
-        lines << %(    <lastmod>#{entry[:lastmod].utc.iso8601}</lastmod>) if entry[:lastmod]
+        lines << %(    <lastmod>#{entry[:lastmod].getutc.iso8601}</lastmod>) if entry[:lastmod]
         lines << %(  </url>)
       end
       lines << %(</urlset>)
@@ -190,7 +190,7 @@ module GeneratedSiteIndexes
       return unless @git_head
 
       FileUtils.mkdir_p(@git_cache_path.dirname)
-      values = @git_lastmod_cache.transform_values { |value| value&.utc&.iso8601 }
+      values = @git_lastmod_cache.transform_values { |value| value&.getutc&.iso8601 }
       temporary = "#{@git_cache_path}.#{Process.pid}.tmp"
       File.write(temporary, JSON.generate("version" => 1, "head" => @git_head, "values" => values))
       File.rename(temporary, @git_cache_path)
@@ -302,8 +302,10 @@ module GeneratedSiteIndexes
         "url" => post[:url],
         "title" => post[:title],
         "author" => post[:author],
-        "date" => post[:date].utc.iso8601,
-        "updated" => post[:updated].utc.iso8601,
+        # Time#utc would also change the shared Jekyll document used by the blog and archives.
+        "date" => post[:date].getutc.iso8601,
+        "updated" => post[:updated].getutc.iso8601,
+        "local_date" => post[:date].strftime("%Y-%m-%d"),
         "tags" => post[:tags],
         "categories" => post[:categories],
         "summary" => post[:summary]

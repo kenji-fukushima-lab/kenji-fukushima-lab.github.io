@@ -129,7 +129,7 @@ module PublicationWordCloud
       end
 
       site.data['publication_word_cloud'] = {
-        'generated_at' => (site.time || Time.now).utc.iso8601,
+        'generated_at' => (site.time || Time.now).getutc.iso8601,
         'focus_author' => display_name(focus_name),
         'stats' => {
           'paper_count' => paper_count,

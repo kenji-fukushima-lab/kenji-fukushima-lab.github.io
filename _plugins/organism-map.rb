@@ -114,7 +114,7 @@ module OrganismMap
       end
 
       site.data['organism_map'] = {
-        'generated_at' => (site.time || Time.now).utc.iso8601,
+        'generated_at' => (site.time || Time.now).getutc.iso8601,
         'stats' => {
           'paper_count' => paper_count,
           'genus_count' => genus_list.size,

@@ -79,7 +79,7 @@ class PaperNetworkGeneratorTest < Minitest::Test
             'Doe, Jane' => ['Doe, J.']
           }
         },
-        time: Time.utc(2026, 4, 9, 0, 0, 0)
+        time: Time.new(2026, 4, 9, 0, 0, 0, '+09:00').freeze
       )
 
       yield site

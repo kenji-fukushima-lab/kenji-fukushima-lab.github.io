@@ -71,7 +71,7 @@ class CoauthorNetworkGeneratorTest < Minitest::Test
         config: { 'first_name' => 'Kenji', 'last_name' => 'Fukushima', 'scholar' => { 'bibliography' => 'papers.bib' } },
         data: { 'coauthor_aliases' => { 'Doe, Jane' => ['Doe, J.'] } },
         collections: {},
-        time: Time.utc(2026, 10, 23)
+        time: Time.new(2026, 10, 23, 0, 0, 0, '+09:00').freeze
       )
       yield site
     end

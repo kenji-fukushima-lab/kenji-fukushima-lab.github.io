@@ -1,5 +1,19 @@
 const { test, expect } = require("@playwright/test");
 
+test("the blog, article and neighboring post links agree on the local publication day", async ({ page }) => {
+  await page.goto("/ja/blog/");
+  const article = page.locator(".post-card:visible").first();
+  const day = await article.getAttribute("data-date");
+  const [year, month, date] = day.split("-").map(Number);
+  const label = `${year}年${month}月${date}日`;
+  await expect(article.locator(".post-meta")).toContainText(label);
+  await article.locator(".post-title").click();
+  await expect(page.locator('meta[property="article:published_time"]')).toHaveAttribute("content", new RegExp(`^${day}T`));
+  await expect(page.locator(".post-meta")).toContainText(label);
+  await page.locator(".post-nav-card-previous").click();
+  await expect(page.locator(".post-nav-card-next .post-nav-date")).toHaveText(label);
+});
+
 test("keeps unchanged blog cards in place and still updates paging, empty results and reset", async ({ page }) => {
   await page.goto("/ja/blog/");
   const cards = page.locator(".post-card:visible .post-title");

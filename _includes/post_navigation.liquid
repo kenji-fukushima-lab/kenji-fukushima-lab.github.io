@@ -31,7 +31,7 @@
                 {{- site.data[site.active_lang].strings.post_navigation.previous -}}
               </span>
               <span class="post-nav-title">{{ previous_post.title }}</span>
-              <span class="post-nav-date">{% include date_format.liquid format='long' date=previous_post.date %}</span>
+              <span class="post-nav-date">{% include date_format.liquid format='long' date=previous_post.local_date %}</span>
             </a>
           {% endif %}
 
@@ -45,7 +45,7 @@
                 <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
               </span>
               <span class="post-nav-title">{{ next_post.title }}</span>
-              <span class="post-nav-date">{% include date_format.liquid format='long' date=next_post.date %}</span>
+              <span class="post-nav-date">{% include date_format.liquid format='long' date=next_post.local_date %}</span>
             </a>
           {% endif %}
         </div>

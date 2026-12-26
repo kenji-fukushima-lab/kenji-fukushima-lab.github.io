@@ -72,7 +72,7 @@ class PublicationWordCloudGeneratorTest < Minitest::Test
         data: {
           'coauthor_aliases' => {}
         },
-        time: Time.utc(2026, 6, 12, 0, 0, 0)
+        time: Time.new(2026, 6, 12, 0, 0, 0, '+09:00').freeze
       )
 
       yield site
