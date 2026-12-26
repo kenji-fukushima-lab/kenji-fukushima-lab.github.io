@@ -163,6 +163,19 @@ class ClassifyCiChangesTest(unittest.TestCase):
 
         self.assertEqual("/ja/resources/", result["lighthouse_urls"])
 
+    def test_not_found_pages_run_browser_checks_without_lighthouse(self):
+        for event in ("push", "pull_request"):
+            for lang in MODULE.LANGUAGES:
+                with self.subTest(event=event, lang=lang):
+                    page = f"_pages/{lang}/404.md"
+                    result = MODULE.classify([page], event)
+                    for job in ("build", "browser"):
+                        self.assertEqual("true", result[f"{job}_required"])
+                    self.assertEqual("false", result["lighthouse_required"])
+                    self.assertEqual("", result["lighthouse_urls"])
+                    mixed = MODULE.classify([page, "_pages/ja/resources.md"], event)
+                    self.assertEqual("/ja/resources/", mixed["lighthouse_urls"])
+
     def test_access_and_people_changes_measure_the_actual_page(self):
         for source, url in (("access.md", "/access/"), ("profiles.md", "/people/"), ("publications.md", "/publications/")):
             for lang, prefix in (("en-us", ""), ("ja", "/ja")):

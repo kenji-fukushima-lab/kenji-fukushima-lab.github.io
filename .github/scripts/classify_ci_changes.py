@@ -20,6 +20,7 @@ SITE_PREFIXES = tuple(MANIFEST["site_prefixes"])
 SITE_FILES = set(MANIFEST["site_files"])
 BUILD_VALIDATION_FILES = set(MANIFEST["build_validation_files"])
 LANGUAGES = MANIFEST["languages"]
+NOT_FOUND_URLS = {f"{prefix}/404.html" for prefix in LANGUAGES.values()}
 sys.path.insert(0, str(ROOT / ".github/scripts"))
 from create_profile_update_from_issue import InputError, PROFILE_PHOTO_FINAL_EXTENSIONS, read_profile_data
 from select_local_checks import ALL as ALL_LOCAL_CHECKS, select as select_local_checks
@@ -88,7 +89,7 @@ def _is_registration_with_photo(site_paths: list[str], added_paths: set[str], ro
     )
 
 
-def _lighthouse_urls(paths: list[str], added_paths: set[str], root: Path) -> tuple[str, ...]:
+def _browser_urls(paths: list[str], added_paths: set[str], root: Path) -> tuple[str, ...]:
     site_paths = [path for path in paths if _is_site_path(path)]
     if _is_registration_with_photo(site_paths, added_paths, root):
         return tuple(_localized(lang, page) for lang in LANGUAGES for page in ("/", "/people/", "/research/networks/"))
@@ -125,7 +126,7 @@ def _lighthouse_urls(paths: list[str], added_paths: set[str], root: Path) -> tup
             permalink = _page_permalink(path, root)
             if permalink is None:
                 return ALL_LIGHTHOUSE_URLS
-            if permalink != "/404.html" and not permalink.endswith((".xml", ".txt")):
+            if not permalink.endswith((".xml", ".txt")):
                 urls.add(_localized(lang, permalink))
             if path.startswith("_projects/"):
                 urls.add(_localized(lang, "/research/"))
@@ -143,15 +144,17 @@ def classify(
     site_changed = scheduled or full or any(_is_site_path(path) for path in normalized)
     # Scheduled workflows enumerate the repository, rather than changed files.
     ui_changed = not scheduled and any(path == "playwright.config.js" or path.startswith("tests/ui/") for path in normalized)
-    urls = ALL_LIGHTHOUSE_URLS if full else (() if scheduled else _lighthouse_urls(normalized, added_paths or set(), root))
+    browser_urls = ALL_LIGHTHOUSE_URLS if full else (() if scheduled else _browser_urls(normalized, added_paths or set(), root))
+    # Playwright exercises both localized error pages, which are excluded from scoring.
+    lighthouse_urls = tuple(url for url in browser_urls if url not in NOT_FOUND_URLS)
     selected = ALL_LOCAL_CHECKS if scheduled or full else select_local_checks(normalized)
     result = {
         "checks_required": str(scheduled or full or any(path != "AGENTS.md" for path in normalized)).lower(),
         "site_changed": str(site_changed).lower(),
         "build_required": str(site_changed or ui_changed or not BUILD_VALIDATION_FILES.isdisjoint(normalized)).lower(),
-        "browser_required": str(full or ui_changed or bool(urls)).lower(),
-        "lighthouse_required": str(bool(urls)).lower(),
-        "lighthouse_urls": ",".join(urls),
+        "browser_required": str(full or ui_changed or bool(browser_urls)).lower(),
+        "lighthouse_required": str(bool(lighthouse_urls)).lower(),
+        "lighthouse_urls": ",".join(lighthouse_urls),
     }
     result.update({f"{check}_required": str(check in selected).lower() for check in ALL_LOCAL_CHECKS})
     return result
