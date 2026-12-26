@@ -150,7 +150,12 @@ class MemberRegistrationTests(unittest.TestCase):
                 self.run_submission(pathlib.Path(directory), event)
 
     def test_existing_identity_or_filename_is_never_overwritten(self):
-        for filename, identity in [("other-name.md", "NEW-MEMBER"), ("new-member.md", "different-account")]:
+        for filename, identity in [
+            ("other-name.md", "NEW-MEMBER"),
+            ("other-name.md", "' New-Member '"),
+            ("template.md", "new-member"),
+            ("new-member.md", "different-account"),
+        ]:
             with self.subTest(filename=filename), tempfile.TemporaryDirectory() as directory:
                 root = pathlib.Path(directory)
                 existing = root / "_profiles/current_members" / filename

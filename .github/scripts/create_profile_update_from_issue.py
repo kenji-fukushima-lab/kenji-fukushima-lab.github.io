@@ -265,11 +265,21 @@ def read_profile_data(profile_path: pathlib.Path) -> Dict[str, str]:
 
 
 def collect_profile_files() -> List[pathlib.Path]:
+  template = PROFILES_ROOT / "template" / "template.md"
   return sorted(
     path
     for path in PROFILES_ROOT.rglob("*.md")
-    if path.name != "template.md" and path.is_file()
+    if path != template and path.is_file()
   )
+
+
+def github_login(data: Dict[str, str]) -> str:
+  return data.get("github", "").strip().lower()
+
+
+def github_login_in_use(username: str) -> bool:
+  login = username.strip().lower()
+  return any(github_login(read_profile_data(path)) == login for path in collect_profile_files())
 
 
 def resolve_profile_override(raw_value: str, profile_paths: List[pathlib.Path]) -> pathlib.Path | None:
@@ -316,7 +326,7 @@ def resolve_profile_path(issue_user_login: str, sections: Dict[str, str]) -> pat
     if issue_user_login in MAINTAINERS:
       return override_path
 
-    github_value = read_profile_data(override_path).get("github", "").strip().lower()
+    github_value = github_login(read_profile_data(override_path))
     if github_value != issue_user_login:
       raise InputError(
         "You can only update your own profile. The selected profile file does not match your GitHub username."
@@ -325,7 +335,7 @@ def resolve_profile_path(issue_user_login: str, sections: Dict[str, str]) -> pat
 
   matches = []
   for path in profile_paths:
-    github_value = read_profile_data(path).get("github", "").strip().lower()
+    github_value = github_login(read_profile_data(path))
     if github_value and github_value == issue_user_login:
       matches.append(path)
 
@@ -707,6 +717,9 @@ def main() -> int:
   profile_data = read_profile_data(profile_path)
   allow_arbitrary_github_change = issue_user_login.strip().lower() in MAINTAINERS
   updates = extract_updates(sections, issue_user_login, allow_arbitrary_github_change)
+  new_login = github_login(updates)
+  if new_login and new_login != github_login(profile_data) and github_login_in_use(new_login):
+    raise InputError("This GitHub username already belongs to another profile.")
   profile_photo_source = extract_profile_photo_source(sections)
   if not updates and profile_photo_source is None:
     raise InputError(NO_UPDATES_PROVIDED_MESSAGE)

@@ -41,8 +41,12 @@ by that comment; posting another approval updates the PR to the newly approved s
 
 Registration creates `_profiles/current_members/<github-username>.md` from the
 existing profile template and normalizes link fields using the existing updater.
-It refuses existing usernames or filenames. Optional photos use the existing
-attachment validation, conversion, and image budget, under `assets/img/people/`.
+It refuses existing filenames. Registration and profile updates reject GitHub
+usernames already assigned to another member, including alumni. The comparison
+ignores case and surrounding spaces.
+
+Optional photos use the existing attachment validation, conversion, and image
+budget under `assets/img/people/`.
 The first photo uses `member-registration-<issue>-<github-username>.<extension>`
 whether submitted at registration or later through the profile update form.
 The first upload rejects an existing registration asset and preserves the default

@@ -69,10 +69,7 @@ def main() -> int:
     updates["github"] = username
     photo_source = profiles.extract_profile_photo_source(sections)
     profile_path = profiles.PROFILES_ROOT / "current_members" / f"{username.lower()}.md"
-    if profile_path.exists() or any(
-        profiles.read_profile_data(path).get("github", "").lower() == username.lower()
-        for path in profiles.collect_profile_files()
-    ):
+    if profile_path.exists() or profiles.github_login_in_use(username):
         raise profiles.InputError("This member already has a profile. Use the profile update form instead.")
 
     # Reuse the established member schema and attachment checks. Submitted values

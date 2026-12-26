@@ -149,6 +149,53 @@ class CreateProfileUpdateFromIssueTests(unittest.TestCase):
                 with self.assertRaisesRegex(MODULE.InputError, "matched multiple files"):
                     MODULE.resolve_profile_override("member", [first, second])
 
+    def test_only_the_recruitment_template_is_excluded_from_member_lookup(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            profiles = root / "_profiles"
+            placeholder = profiles / "template/template.md"
+            member = profiles / "current_members/template.md"
+            for path in (placeholder, member):
+                path.parent.mkdir(parents=True)
+                path.write_text("---\ngithub: template\n---\n")
+            with mock.patch.object(MODULE, "REPO_ROOT", root), mock.patch.object(MODULE, "PROFILES_ROOT", profiles):
+                self.assertEqual([member], MODULE.collect_profile_files())
+                self.assertEqual(member, MODULE.resolve_profile_path("Template", {}))
+
+    def test_maintainer_can_rename_a_login_but_cannot_assign_another_members_account(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            profile = root / "_profiles/current_members/member.md"
+            other = root / "_profiles/alumni/alum.md"
+            profile.parent.mkdir(parents=True)
+            other.parent.mkdir()
+            original = "---\nname: Member\ngithub: original\n---\n"
+            profile.write_text(original)
+            other.write_text("---\nname: Alum\ngithub: ' Taken ' # legacy spelling\n---\n")
+            issue = {
+                "number": 21,
+                "html_url": "https://example.test/issues/21",
+                "user": {"login": "kfuku52"},
+                "body": (
+                    f"### {MODULE.FIELD_TITLES['profile_file'][0]}\nmember\n"
+                    "### 氏名 / Name\nUpdated Name\n"
+                    "### GitHub ユーザー名 / GitHub Username\nTAKEN\n"
+                ),
+            }
+            with (
+                mock.patch.object(MODULE, "REPO_ROOT", root),
+                mock.patch.object(MODULE, "PROFILES_ROOT", root / "_profiles"),
+                mock.patch.object(MODULE, "load_issue_from_event", return_value=issue),
+                mock.patch.object(MODULE, "write_output"),
+            ):
+                with self.assertRaisesRegex(MODULE.InputError, "already"):
+                    MODULE.main()
+                self.assertEqual(profile.read_text(), original)
+                issue["body"] = issue["body"].replace("TAKEN", "New-Account")
+                self.assertEqual(0, MODULE.main())
+                self.assertEqual(profile, MODULE.resolve_profile_path("new-account", {}))
+                self.assertEqual(other, MODULE.resolve_profile_path("taken", {}))
+
     def test_extract_profile_photo_source_rejects_multiple_attachments(self) -> None:
         sections = {
             "プロフィール写真 / Profile Photo (drag and drop one image, optional)": textwrap.dedent(
