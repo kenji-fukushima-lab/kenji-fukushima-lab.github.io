@@ -14,6 +14,17 @@ ATOM_NAMESPACE = "http://www.w3.org/2005/Atom"
 ATOM = {"atom": ATOM_NAMESPACE}
 
 
+def valid_https_url(value: str) -> bool:
+    if any(char.isspace() for char in value):
+        return False
+    try:
+        parsed = urllib.parse.urlsplit(value)
+        # Accessing port also checks its format and range.
+        return parsed.scheme == "https" and bool(parsed.hostname) and parsed.port != 0
+    except ValueError:
+        return False
+
+
 def validate_feed(path: Path) -> list[str]:
     errors: list[str] = []
     try:
@@ -32,6 +43,8 @@ def validate_feed(path: Path) -> list[str]:
     ]
     if len(self_links) != 1:
         errors.append(f"{path}: expected exactly one self link")
+    elif not valid_https_url(self_links[0]):
+        errors.append(f"{path}: invalid self URL")
 
     for index, entry in enumerate(root.findall("atom:entry", ATOM), start=1):
         title = " ".join(entry.findtext("atom:title", default="", namespaces=ATOM).split())
@@ -45,8 +58,7 @@ def validate_feed(path: Path) -> list[str]:
         if len(alternate_links) != 1:
             errors.append(f"{path}: entry {index} must have exactly one alternate link")
             continue
-        parsed = urllib.parse.urlsplit(alternate_links[0])
-        if parsed.scheme != "https" or not parsed.netloc:
+        if not valid_https_url(alternate_links[0]):
             errors.append(f"{path}: entry {index} has an invalid alternate URL")
 
     return errors

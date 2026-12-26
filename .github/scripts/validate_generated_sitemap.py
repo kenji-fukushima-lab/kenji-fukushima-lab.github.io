@@ -10,7 +10,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 
-SITEMAP_NAMESPACE = {"sitemap": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+SITEMAP_NAMESPACE = "http://www.sitemaps.org/schemas/sitemap/0.9"
+SITEMAP = {"sitemap": SITEMAP_NAMESPACE}
 
 
 def output_path_for_url(site_dir: Path, url: str, expected_origin: str) -> Path:
@@ -37,14 +38,20 @@ def validate_sitemap(sitemap_path: Path, site_dir: Path, expected_origin: str) -
     except (ET.ParseError, OSError) as error:
         return [f"{sitemap_path}: cannot read sitemap: {error}"]
 
-    errors: list[str] = []
-    seen: set[str] = set()
-    locations = root.findall("sitemap:url/sitemap:loc", SITEMAP_NAMESPACE)
-    if not locations:
+    if root.tag != f"{{{SITEMAP_NAMESPACE}}}urlset":
+        return [f"{sitemap_path}: root element is not a sitemap urlset"]
+    entries = root.findall("sitemap:url", SITEMAP)
+    if not entries:
         return [f"{sitemap_path}: no sitemap URLs found"]
 
-    for location in locations:
-        url = (location.text or "").strip()
+    errors: list[str] = []
+    seen: set[str] = set()
+    for index, entry in enumerate(entries, start=1):
+        locations = entry.findall("sitemap:loc", SITEMAP)
+        if len(locations) != 1:
+            errors.append(f"{sitemap_path}: url {index} must have exactly one <loc>")
+            continue
+        url = (locations[0].text or "").strip()
         if not url:
             errors.append(f"{sitemap_path}: empty <loc>")
             continue

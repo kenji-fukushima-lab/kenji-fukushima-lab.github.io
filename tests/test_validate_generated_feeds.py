@@ -33,6 +33,20 @@ class GeneratedFeedValidationTest(unittest.TestCase):
     def test_accepts_a_well_formed_atom_feed(self):
         self.assertEqual([], self.validate(VALID_FEED))
 
+    def test_requires_an_absolute_https_self_link(self):
+        for href in (b"", b"/feed.xml", b"http://example.test/feed.xml"):
+            with self.subTest(href=href):
+                errors = self.validate(VALID_FEED.replace(b"https://example.test/feed.xml", href))
+                self.assertEqual(1, len(errors))
+                self.assertIn("invalid self URL", errors[0])
+
+    def test_reports_malformed_alternate_links_without_aborting_validation(self):
+        for href in (b"https://[bad/", b"https://:443/", b"https://example.test:bad/", b"https://example.test/two words/"):
+            with self.subTest(href=href):
+                errors = self.validate(VALID_FEED.replace(b"https://example.test/blog/new-post/", href))
+                self.assertEqual(1, len(errors))
+                self.assertIn("entry 1 has an invalid alternate URL", errors[0])
+
     def test_rejects_the_unclosed_link_regression(self):
         malformed = VALID_FEED.replace(
             b'rel="self" type="application/atom+xml" />',

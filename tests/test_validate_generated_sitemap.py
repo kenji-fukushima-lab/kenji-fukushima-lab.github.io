@@ -17,6 +17,23 @@ def sitemap(*urls: str) -> str:
 
 
 class ValidateGeneratedSitemapTest(unittest.TestCase):
+    def test_requires_a_urlset_and_one_location_per_url(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "index.html").write_text("ok")
+            path = root / "sitemap.xml"
+            valid = sitemap("https://example.test/")
+            for content, expected in (
+                (valid.replace("urlset", "other"), "urlset"),
+                (valid.replace("</urlset>", "<url/></urlset>"), "url 2"),
+                (valid.replace("</url>", "<loc>https://example.test/index.html</loc></url>"), "url 1"),
+            ):
+                with self.subTest(content=content):
+                    path.write_text(content)
+                    errors = MODULE.validate_sitemap(path, root, "https://example.test")
+                    self.assertEqual(1, len(errors))
+                    self.assertIn(expected, errors[0])
+
     def test_rejects_paths_outside_generated_site(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
