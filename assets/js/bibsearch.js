@@ -63,7 +63,7 @@ const i18n = {
   leadRoleLabel: isJapanesePage ? "ラボメンバーが(共)筆頭または(共)責任著者" : "Lab (co-)first or (co-)corresponding author",
   otherRoleLabel: isJapanesePage ? "それ以外" : "Other",
   preprintLabel: isJapanesePage ? "プレプリント" : "Preprint",
-  paperCountAxisLabel: isJapanesePage ? "論文数" : "Number of publications",
+  paperCountAxisLabel: isJapanesePage ? "論文数" : "Publications",
   firstAuthorRoleFacetOption: isJapanesePage ? "(共)筆頭" : "(co-)first",
   correspondingAuthorRoleFacetOption: isJapanesePage ? "(共)責任" : "(co-)corresponding",
   eitherAuthorRolesFacetOption: isJapanesePage ? "いずれか" : "either",
@@ -138,6 +138,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const activeCountNode = document.getElementById("pub-active-count");
   const badgeStatusNode = document.getElementById("pub-badge-status");
   const yearChartCanvas = document.getElementById("pub-chart-year");
+  const yearDetails = document.getElementById("pub-year-counts");
 
   const bibliographyItems = Array.from(publicationsRoot.querySelectorAll("ol.bibliography > li"));
   if (!bibliographyItems.length) {
@@ -424,9 +425,46 @@ document.addEventListener("DOMContentLoaded", () => {
     return { themeColor, textColor, dividerColor, secondaryColor };
   };
 
+  // Build the table only when it is open, using the same counts as the chart.
+  let pendingYearCounts;
+  const renderYearTable = () => {
+    if (!yearDetails.open || !pendingYearCounts) return;
+    const body = yearDetails.querySelector("tbody");
+    body.replaceChildren();
+    for (let index = fullYearRange.length - 1; index >= 0; index--) {
+      const lead = pendingYearCounts.lead[index];
+      const other = pendingYearCounts.other[index];
+      const total = lead.total + other.total;
+      if (!total) continue;
+      const row = body.insertRow();
+      const year = createElement("th");
+      year.scope = "row";
+      year.textContent = fullYearRange[index];
+      row.appendChild(year);
+      for (const count of [lead, other, { total, preprints: lead.preprints + other.preprints }]) {
+        row.insertCell().textContent = count.preprints ? `${count.total} (${count.preprints})` : String(count.total);
+      }
+    }
+    if (!body.rows.length) {
+      const message = body.insertRow().insertCell();
+      message.colSpan = 4;
+      message.textContent = i18n.noResults;
+    }
+    pendingYearCounts = null;
+  };
+
+  if (yearDetails && yearChartCanvas) {
+    yearDetails.hidden = false;
+    yearDetails.addEventListener("toggle", renderYearTable);
+    // A blocked Chart.js download should not leave an empty canvas.
+    if (!window.Chart) {
+      yearChartCanvas.parentElement.hidden = true;
+      yearDetails.open = true;
+    }
+  }
+
   const updateDashboard = (visibleEntries) => {
-    // Chart.js is loaded by a deferred script before DOMContentLoaded.
-    if (!yearChartCanvas || !window.Chart) return;
+    if (!yearChartCanvas) return;
 
     const countsByRole = {
       lead: fullYearRange.map(() => ({ total: 0, preprints: 0 })),
@@ -441,6 +479,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const chartKey = `${document.documentElement.dataset.theme}:${JSON.stringify(countsByRole)}`;
     if (chartKey === lastYearChartKey) return;
+    if (yearDetails) {
+      pendingYearCounts = countsByRole;
+      renderYearTable();
+    }
+    if (!window.Chart) {
+      lastYearChartKey = chartKey;
+      return;
+    }
     const palette = getChartPalette();
     const preprintBorderWidth = 2;
 

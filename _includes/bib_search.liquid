@@ -67,7 +67,40 @@
   <section class="publications-dashboard" id="publications-dashboard">
     <div class="publications-dashboard-grid">
       <article class="publications-dashboard-card">
-        <canvas id="pub-chart-year" role="img" aria-label="{% if is_ja %}発表年別の論文数{% else %}Publications by year{% endif %}"></canvas>
+        <div class="pub-chart-frame">
+          <canvas id="pub-chart-year" role="img" aria-label="{% if is_ja %}発表年別の論文数{% else %}Publications by year{% endif %}"></canvas>
+        </div>
+        <details id="pub-year-counts" hidden>
+          <summary id="pub-year-summary">
+            {% if is_ja %}発表年別の集計表{% else %}Publication counts by year{% endif %}
+          </summary>
+          <table aria-labelledby="pub-year-summary" aria-describedby="pub-year-note">
+            <caption id="pub-year-note">
+              {% if is_ja %}
+                「筆頭・責任」はラボメンバーが筆頭著者か責任著者を務めた論文です（共同を含む）。括弧内は各欄のうちプレプリントの件数です。
+              {% else %}
+                Lead means a lab member is a first or corresponding author, including shared roles. Parentheses show how many are preprints.
+              {% endif %}
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">
+                  {% if is_ja %}発表年{% else %}Year{% endif %}
+                </th>
+                <th scope="col">
+                  {% if is_ja %}筆頭・責任{% else %}Lead{% endif %}
+                </th>
+                <th scope="col">
+                  {% if is_ja %}その他{% else %}Other{% endif %}
+                </th>
+                <th scope="col">
+                  {% if is_ja %}合計{% else %}Total{% endif %}
+                </th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </details>
       </article>
     </div>
   </section>

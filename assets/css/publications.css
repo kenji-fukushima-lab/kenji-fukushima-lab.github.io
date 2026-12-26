@@ -177,18 +177,53 @@
   border-radius: 0.75rem;
   padding: 0.5rem 0.65rem;
   background: color-mix(in srgb, var(--global-bg-color) 95%, var(--global-theme-color));
-  min-height: 175px;
 }
 
-.publications-dashboard-card h4 {
-  font-size: 0.76rem;
-  margin: 0 0 0.25rem;
-  color: var(--global-text-color);
+.pub-chart-frame {
+  position: relative;
+  height: 11rem;
+  margin-bottom: 0.35rem;
 }
 
 .publications-dashboard-card canvas {
   width: 100% !important;
-  height: 130px !important;
+  height: 100% !important;
+}
+
+#pub-year-counts summary {
+  padding: 0.25rem 0;
+  font-size: 0.87rem;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--global-theme-color);
+}
+
+#pub-year-counts summary:focus-visible {
+  outline: 2px solid var(--global-theme-color);
+  outline-offset: 2px;
+}
+
+#pub-year-counts table {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+#pub-year-counts caption {
+  caption-side: top;
+  color: var(--global-text-color-light);
+  padding: 0.3rem 0 0.6rem;
+  font-size: 0.82rem;
+}
+
+#pub-year-counts :is(th, td) {
+  padding: 0.2rem;
+  border-bottom: 1px solid var(--global-divider-color);
+  font-size: 0.85rem;
+  text-align: right;
+}
+
+#pub-year-counts tr > :first-child {
+  text-align: left;
 }
 
 .publications ol.bibliography li {
@@ -383,8 +418,9 @@
   width: auto;
 }
 
-@media (max-width: 900px) {
-  .publications-dashboard-grid {
-    grid-template-columns: 1fr;
+@media (max-width: 540px) {
+  .pub-chart-frame {
+    /* Leave room for a wrapped legend and rotated year labels. */
+    height: 13rem;
   }
 }

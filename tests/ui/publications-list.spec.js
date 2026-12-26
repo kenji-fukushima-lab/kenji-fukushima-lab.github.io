@@ -92,6 +92,16 @@ for (const path of ["/publications/", "/ja/publications/"]) {
   test(`year chart outlines preprints and follows publication filters at ${path}`, async ({ page }) => {
     await page.goto(path, { waitUntil: "domcontentloaded" });
     const legendText = path.startsWith("/ja/") ? "プレプリント" : "Preprint";
+    const summary = page.locator("#publications-dashboard summary");
+    const table = page.getByRole("table", { name: path.startsWith("/ja/") ? "発表年別の集計表" : "Publication counts by year" });
+    await expect(table).toBeHidden();
+    await summary.press("Enter");
+    await expect(table).toBeVisible();
+    const yearTotals = () => table.locator("tbody tr").evaluateAll((rows) => rows.map((row) => [row.cells[0].textContent, row.cells[3].textContent]));
+    const expectedTotals = (counts) =>
+      Object.entries(counts)
+        .reverse()
+        .map(([year, { total, preprints }]) => [year, preprints ? `${total} (${preprints})` : String(total)]);
     const chartCounts = () =>
       page.evaluate((label) => {
         const chart = window.Chart?.getChart(document.getElementById("pub-chart-year"));
@@ -125,9 +135,11 @@ for (const path of ["/publications/", "/ja/publications/"]) {
     const allCounts = await publicationCounts();
     expect(Object.values(allCounts).some(({ preprints }) => preprints > 0)).toBe(true);
     await expect.poll(chartCounts).toEqual(allCounts);
+    await expect.poll(yearTotals).toEqual(expectedTotals(allCounts));
     const oldestYear = await page.locator("#facet-year option").last().getAttribute("value");
     await page.locator("#facet-year").selectOption(oldestYear);
     await expect.poll(chartCounts).toEqual({ [oldestYear]: allCounts[oldestYear] });
+    await expect.poll(yearTotals).toEqual(expectedTotals({ [oldestYear]: allCounts[oldestYear] }));
     await page.locator("#pub-reset-filters").click();
     await page.locator("#facet-article-type").selectOption({ label: legendText });
     const preprintCounts = Object.fromEntries(
@@ -136,8 +148,42 @@ for (const path of ["/publications/", "/ja/publications/"]) {
         .map(([year, { preprints }]) => [year, { total: preprints, preprints }])
     );
     await expect.poll(chartCounts).toEqual(preprintCounts);
+    await expect.poll(yearTotals).toEqual(expectedTotals(preprintCounts));
+    await summary.press("Space");
+    await expect(table).toBeHidden();
     await page.locator("#pub-reset-filters").click();
     await expect.poll(chartCounts).toEqual(allCounts);
+    await summary.press("Enter");
+    await expect.poll(yearTotals).toEqual(expectedTotals(allCounts));
+  });
+
+  test(`year counts remain readable and filterable without Chart.js at ${path}`, async ({ page }) => {
+    const japanese = path.startsWith("/ja/");
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.route("**/chart.js@*/**", (route) => route.abort());
+    await page.goto(path);
+    const dashboard = page.locator("#publications-dashboard");
+    await expect(dashboard.locator("canvas")).toBeHidden();
+    const table = dashboard.getByRole("table");
+    await expect(table).toBeVisible();
+    await expect(table.getByRole("columnheader")).toHaveText(
+      japanese ? ["発表年", "筆頭・責任", "その他", "合計"] : ["Year", "Lead", "Other", "Total"]
+    );
+    expect(await dashboard.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+    const rows = table.locator("tbody tr");
+    const initialYears = await rows.count();
+    expect(initialYears).toBeGreaterThan(1);
+    await page.locator("#facet-author-role").selectOption({ label: japanese ? "いずれか" : "either" });
+    const leadRows = await rows.evaluateAll((items) => items.map((row) => Array.from(row.cells, (cell) => cell.textContent)));
+    expect(leadRows.length).toBeGreaterThan(0);
+    for (const [, lead, other, total] of leadRows) {
+      expect(other).toBe("0");
+      expect(lead).toBe(total);
+    }
+    await page.locator("#bibsearch").fill("no-matching-publication-12345");
+    await expect(rows).toHaveText([japanese ? "該当する論文がありません。" : "No matching publications."]);
+    await page.locator("#pub-reset-filters").click();
+    await expect(rows).toHaveCount(initialYears);
   });
 
   test(`keeps year options newest first and filters by year at ${path}`, async ({ page }) => {
