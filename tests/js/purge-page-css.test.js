@@ -19,14 +19,20 @@ async function fixture(run) {
   };
   try {
     await write("assets/css/bootstrap.min.css", ".home{}.people{}.japanese{}.dynamic{}.asset-template{}.hidden-only{}.unused{}");
-    await write("assets/css/mdb.min.css", ".people{color:red}.home{color:blue}");
+    await write(
+      "assets/css/mdb.min.css",
+      ".people{color:red}.home{color:blue}" +
+        "@keyframes enter{from{opacity:0}to{opacity:1}}" +
+        "@-webkit-keyframes enter{from{opacity:0}to{opacity:1}}" +
+        "@keyframes unusedEffect{to{opacity:0}}"
+    );
     await write(
       "assets/css/main.css",
       ".people{color:green}.japanese{color:red}.dynamic{color:blue}.show{opacity:1}/*# sourceMappingURL=main.css.map */"
     );
     await write(
       "assets/css/component.css",
-      ".home{color:blue}.people{color:red}.dynamic{color:green}.asset-template{color:red}.hidden-only{color:red}"
+      ".home{color:blue}.people{color:red}.dynamic{color:green;animation:enter 1s}.asset-template{color:red}.hidden-only{color:red}"
     );
     await write("assets/js/site.js", 'document.body.classList.add("dynamic");');
     await write("assets/template.html", '<div class="asset-template"></div>');
@@ -69,6 +75,8 @@ test("purging preserves dynamic states, translations, stylesheet order and relat
       assert.match(page.links[0], /bootstrap\.min\.page-[a-f0-9]{16}\.css$/);
       assert.match(page.links[1], /mdb\.min\.page-[a-f0-9]{16}\.css$/);
       assert.match(page.links[2], /main\.page-[a-f0-9]{16}\.css$/);
+      assert.match(page.css[1], /@keyframes enter/);
+      assert.match(page.css[1], /@-webkit-keyframes enter/);
       assert.match(page.css[2], /\.dynamic/);
       assert.match(page.css[2], /\.show/);
       assert.doesNotMatch(page.css.join(""), /asset-template|hidden-only|unused|sourceMappingURL/);

@@ -395,8 +395,11 @@ added or removed `_sass` files, including replacements with preserved timestamps
 owns its cache. The URL format and MD5 content hashes remain compatible.
 
 CSS processing extracts each HTML/JavaScript file once, reusing tokens for the
-global and page-family passes. It retains dynamic states, translation grouping,
-stylesheet ordering and content hashes. The image-budget check lets `find`
+global and page-family passes. Only the global pass removes unused keyframes
+so component styles can reference animations defined in a shared stylesheet.
+Declare animations in CSS, including those triggered by JavaScript classes.
+The page-family pass retains dynamic states, translation grouping, stylesheet
+ordering and content hashes. The image-budget check lets `find`
 select oversized files before invoking `stat`; the byte limit is unchanged.
 
 Reproduce measurements using fresh Jekyll output **before** CSS processing:
