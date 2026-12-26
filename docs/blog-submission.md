@@ -50,7 +50,10 @@ permission to publish the images.
 ### Generated files and publication
 
 - Post: `_posts/<lang>/YYYY-MM-DD-<slug>.md`
-- Existing filename collision: `_posts/<lang>/YYYY-MM-DD-<slug>-issue<number>.md`
+- The URL uses the year and slug. If another Markdown filename in the same
+  language and year already uses that slug in `_posts` or `_scheduled`, the
+  workflow appends `-issue<number>` to the slug. If both names are taken, edit
+  the issue and choose a different slug.
 - Images: `assets/img/posts/YYYY-MM-DD_<slug>_issue<number>_<index>.<ext>`, with
   a two-digit index beginning at `01`. Optimization may change the extension.
 

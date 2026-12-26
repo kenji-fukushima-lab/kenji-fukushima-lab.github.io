@@ -18,6 +18,45 @@ SPEC.loader.exec_module(MODULE)
 
 
 class CreateBlogPostFromIssueTests(unittest.TestCase):
+    def test_post_path_reserves_the_year_and_slug_in_each_language(self) -> None:
+        for collection in ("_posts", "_scheduled"):
+            with self.subTest(collection=collection), tempfile.TemporaryDirectory() as tmp:
+                root = pathlib.Path(tmp)
+                source = root / collection / "ja/2026-01-15-report.md"
+                source.parent.mkdir(parents=True)
+                source.write_text("Existing article")
+                with mock.patch.multiple(MODULE, REPO_ROOT=root, POSTS_ROOT=root / "_posts"):
+                    self.assertEqual(MODULE.choose_post_path("2026-12-01", "report", "ja", 23).name, "2026-12-01-report-issue23.md")
+                    self.assertEqual(MODULE.choose_post_path("2026-12-01", "report", "en-us", 23).name, "2026-12-01-report.md")
+                    self.assertEqual(MODULE.choose_post_path("2027-01-15", "report", "ja", 23).name, "2027-01-15-report.md")
+                    self.assertEqual(MODULE.choose_post_path("2026-01-15", "report", "ja", 23).name, "2026-01-15-report-issue23.md")
+
+    def test_occupied_issue_suffix_rejects_submission_before_downloading_images(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            directory = root / "_posts/ja"
+            directory.mkdir(parents=True)
+            for stem in ("report", "report-issue23"):
+                (directory / f"2026-10-02-{stem}.md").write_text("Existing article")
+            issue = {
+                "number": 23,
+                "user": {"login": "author"},
+                "body": (
+                    "### Post title\nReport\n### Post date (YYYY-MM-DD)\n2026-10-02\n### Language\nja\n"
+                    "### Body (Markdown)\n![Image](https://github.com/user-attachments/assets/photo)\n"
+                ),
+            }
+            with (
+                mock.patch.multiple(MODULE, REPO_ROOT=root, POSTS_ROOT=root / "_posts", IMAGES_ROOT=root / "assets/img/posts"),
+                mock.patch.object(MODULE, "load_issue_from_event", return_value=issue),
+                mock.patch.object(MODULE, "set_output"),
+                mock.patch.object(MODULE, "download_attachment") as download,
+            ):
+                with self.assertRaisesRegex(MODULE.InputError, "different URL slug"):
+                    MODULE.main()
+                download.assert_not_called()
+            self.assertEqual((directory / "2026-10-02-report-issue23.md").read_text(), "Existing article")
+
     def test_main_preserves_body_headings_code_and_whitespace(self) -> None:
         body = '    indented code\n\nOpening paragraph  \n\n### Results\nImportant result\n\n```markdown\n### Post title\nexample title\n\n\n### Body (Markdown)\nexample body\n```\n\n### Conclusion\nImportant conclusion  '
         for body_label in MODULE.FIELD_TITLES["body"]:

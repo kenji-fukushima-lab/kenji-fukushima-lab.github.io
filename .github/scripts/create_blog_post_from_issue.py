@@ -605,10 +605,14 @@ def choose_post_path(date_str: str, slug: str, lang: str, issue_number: int) -> 
     lang_dir = POSTS_ROOT / lang
     lang_dir.mkdir(parents=True, exist_ok=True)
 
-    candidate = lang_dir / f"{date_str}-{slug}.md"
-    if candidate.exists():
-        candidate = lang_dir / f"{date_str}-{slug}-issue{issue_number}.md"
-    return candidate
+    # /blog/:year/:title/ omits month and day. Scheduled files keep their URLs
+    # after publication even though their sources never move into _posts.
+    scheduled_dir = REPO_ROOT / "_scheduled" / lang
+    for candidate in (slug, f"{slug}-issue{issue_number}"):
+        pattern = f"{date_str[:4]}-??-??-{candidate}.md"
+        if not any(lang_dir.glob(pattern)) and not any(scheduled_dir.glob(pattern)):
+            return lang_dir / f"{date_str}-{candidate}.md"
+    raise InputError("Both post URLs are already in use. Choose a different URL slug.")
 
 
 def build_markdown(
@@ -695,6 +699,7 @@ def main() -> int:
     if not slug:
         slug = f"post-{issue_number}"
 
+    post_path = choose_post_path(date_str=date_str, slug=slug, lang=lang, issue_number=issue_number)
     content, replaced_files, warnings = replace_attachment_images(
         markdown=content,
         date_str=date_str,
@@ -703,15 +708,14 @@ def main() -> int:
     )
     validate_generated_body_markdown(content)
 
-    post_path = choose_post_path(date_str=date_str, slug=slug, lang=lang, issue_number=issue_number)
-
     post_markdown = build_markdown(
         title=title,
         date_str=date_str,
         author=author,
         body_markdown=content,
     )
-    post_path.write_text(post_markdown, encoding="utf-8")
+    with post_path.open("x", encoding="utf-8") as post:
+        post.write(post_markdown)
 
     relative_post_path = post_path.relative_to(REPO_ROOT).as_posix()
 
