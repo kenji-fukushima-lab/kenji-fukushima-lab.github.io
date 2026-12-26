@@ -106,7 +106,12 @@ test.describe("resources and research page smoke tests", () => {
       });
       await page.goto(pathname);
       const firstRepo = page.locator(".repo-compact").first();
-      await expect(firstRepo.locator(".repo-compact-stat-label")).toHaveText(["Stars", "Forks", "Last push"]);
+      const japanese = pathname.startsWith("/ja/");
+      const name = await firstRepo.getAttribute("data-repo-repository");
+      await expect(firstRepo.locator(".repo-compact-title")).toHaveAccessibleName(japanese ? `GitHubで${name}を開く` : `Open ${name} on GitHub`);
+      await expect(firstRepo.locator(".repo-compact-stat-label")).toHaveText(
+        japanese ? ["スター", "フォーク", "最終プッシュ"] : ["Stars", "Forks", "Last push"]
+      );
       await expect(firstRepo.locator(".repo-compact-about")).not.toBeEmpty();
       await expect(firstRepo.locator(".repo-compact-stat-stars .repo-compact-stat-value")).toHaveText(/^\d+$/);
       await expect(firstRepo.locator(".repo-compact-stat-commits .repo-compact-stat-value")).toHaveText(/^\d{4}-\d{2}-\d{2}$/);
@@ -157,23 +162,25 @@ test.describe("resources and research page smoke tests", () => {
   });
 });
 
-// Exercise the narrowest layout and the tablet breakpoint across both languages.
+// Cover stacked cards and the first viewport with side-by-side statistics.
 for (const [pathname, width] of [
   ["/ja/resources/", 320],
   ["/resources/", 768],
+  ["/ja/resources/", 981],
+  ["/resources/", 1440],
 ]) {
-  test(`repository names are alphabetized and badges fit ${pathname} at ${width}px`, async ({ page }) => {
+  test(`repository names are alphabetized and descriptions and badges fit ${pathname} at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.route("https://api.github.com/**", (route) => route.abort());
     await page.goto(pathname, { waitUntil: "domcontentloaded" });
     await expect(page.locator(".repo-compact-name")).toHaveText(REPOSITORIES.map((name) => name.toLowerCase()).toSorted(), { ignoreCase: true });
     await page.evaluate(() => document.fonts.ready);
     const overflow = await page.evaluate(() => {
-      const outside = [...document.querySelectorAll(".repo-compact-name, .repo-compact-badges > a")]
+      const outside = [...document.querySelectorAll(".repo-compact-name, .repo-compact-about, .repo-compact-badges, .repo-compact-badges > a")]
         .filter((element) => {
           const bounds = element.getBoundingClientRect();
           const card = element.closest(".repo-compact").getBoundingClientRect();
-          return bounds.left < card.left || bounds.right > card.right;
+          return bounds.left < card.left || bounds.right > card.right || element.scrollWidth > element.clientWidth + 1;
         })
         .map((element) => element.textContent.trim());
       return { outside, page: document.documentElement.scrollWidth > innerWidth };

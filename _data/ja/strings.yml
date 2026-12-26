@@ -104,6 +104,13 @@ related_posts:
   description: ""
   title: 関連記事
 
+repository:
+  open: "GitHubで%repo%を開く"
+  stars: スター
+  forks: フォーク
+  last_push: 最終プッシュ
+  unavailable: データなし
+
 search:
   dark_theme:
     description: ダークテーマに切り替える

@@ -96,6 +96,12 @@ references: References
 related_posts:
   description: ""
   title: "Related Posts"
+repository:
+  open: "Open %repo% on GitHub"
+  stars: Stars
+  forks: Forks
+  last_push: Last push
+  unavailable: Not available
 search:
   dark_theme:
     description: Change the site theme to dark mode

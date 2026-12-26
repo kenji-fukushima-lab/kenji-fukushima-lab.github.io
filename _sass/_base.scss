@@ -940,8 +940,9 @@ footer.sticky-bottom {
 
 .repo-compact-main {
   display: flex;
-  align-items: center;
-  gap: 6px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
   min-width: 0;
   flex: 1 1 auto;
 }
@@ -950,8 +951,7 @@ footer.sticky-bottom {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex: 0 0 auto;
-  min-width: 0;
+  max-width: 100%;
   color: var(--global-theme-color);
   font-weight: 600;
   line-height: 1.15;
@@ -962,10 +962,7 @@ footer.sticky-bottom {
   }
 
   .repo-compact-name {
-    overflow: visible;
-    text-overflow: clip;
-    white-space: nowrap;
-    flex-shrink: 0;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -979,22 +976,18 @@ footer.sticky-bottom {
   color: var(--global-text-color-light);
   font-size: 0.88rem;
   line-height: 1.25;
-  min-width: 0;
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  flex: 1 1 12rem;
+  overflow-wrap: anywhere;
 }
 
 .repo-compact-badges {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: nowrap;
+  flex: none;
+  flex-wrap: wrap;
   max-width: 100%;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
 
   a {
     flex: 0 0 auto;
