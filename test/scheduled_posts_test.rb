@@ -60,6 +60,37 @@ class ScheduledPostsTest < Minitest::Test
     end
   end
 
+  def test_invalid_filename_dates_fail_even_with_an_override
+    %w[2026-02-29 2026-04-31 2026-1-1].each do |date|
+      Dir.mktmpdir('invalid-scheduled-filename') do |dir|
+        source = post(dir, "#{date}-bad.md", "date: 2026-06-01\n")
+        error = assert_raises(Jekyll::Errors::FatalException) { read_at(dir, '2026-08-31T12:00:00+09:00') }
+        assert_includes error.message, File.basename(source)
+      end
+    end
+  end
+
+  def test_invalid_front_matter_dates_fail_instead_of_rolling_into_march
+    ['2026-02-29', '"2026-02-30 08:00:00 +0900"', '2026-02-31T00:15:00+09:00'].each do |date|
+      Dir.mktmpdir('invalid-scheduled-date') do |dir|
+        source = post(dir, '2024-02-29-valid.md', "date: #{date}\n")
+        error = assert_raises(Jekyll::Errors::FatalException) { read_at(dir, '2026-02-01T12:00:00+09:00') }
+        assert_includes error.message, File.basename(source)
+      end
+    end
+  end
+
+  def test_date_override_takes_precedence_at_the_exact_publication_instant
+    Dir.mktmpdir('scheduled-date-boundary') do |dir|
+      post(dir, '2027-01-01-timed.md', "date: 2026-08-30T15:00:00Z\n")
+      post(dir, '2024-02-29-midnight.md', "date: 2026-08-31\n")
+      assert_empty read_at(dir, '2026-08-30T23:59:59+09:00').posts.docs
+      site = read_at(dir, '2026-08-31T00:00:00+09:00')
+      assert_equal %w[/blog/2026/midnight/ /blog/2026/timed/], site.posts.docs.map(&:url).sort
+      assert_equal [site.time.to_i], site.posts.docs.map { |doc| doc.date.to_i }.uniq
+    end
+  end
+
   private
 
   def post(dir, filename, front_matter = '')

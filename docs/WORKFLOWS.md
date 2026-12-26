@@ -311,8 +311,10 @@ including derivatives not loaded in a particular browser viewport.
 Place dated Markdown in `_scheduled/en-us/` or `_scheduled/ja/`. The filename
 must be `YYYY-MM-DD-title.md`; a valid ISO `date` in front matter can override
 the filename's date with a timestamp or explicit offset. Naive dates use
-`Asia/Tokyo`, also the site's time zone. Invalid dated Markdown paths or calendar
-dates fail the build; they are not silently retained for an impossible date.
+`Asia/Tokyo`, also the site's time zone. Both the filename and any overriding
+date must use a valid `YYYY-MM-DD` calendar date. An impossible date fails the
+build even when the other date is valid. The override takes precedence from
+the exact second it becomes due.
 
 The single daily `Deploy site` run is scheduled for 00:00 Japan time (15:00 UTC
 the previous day). GitHub may start it later. `_plugins/scheduled_posts.rb`

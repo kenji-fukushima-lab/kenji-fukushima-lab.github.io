@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "date"
 require "jekyll"
 
 # Scheduled sources stay on the reviewed branch. Publication never needs a bot
@@ -11,6 +12,21 @@ module ScheduledPosts
     # as the real, unchanged _scheduled source used to read the file.
     def relative_path
       super.sub(%r{\A_scheduled/}, "_posts/")
+    end
+
+    def merge_data!(other, source: "YAML front matter")
+      if source == "YAML front matter" && other.key?("date")
+        # Validate before Jekyll's Time.parse can roll February 30 into March.
+        value = other["date"].to_s
+        unless ScheduledPosts.valid_date?(value.split(/[Tt ]/, 2).first)
+          raise Jekyll::Errors::FatalException, "Invalid scheduled post date in #{path}: #{value.inspect}"
+        end
+        @explicit_date = true
+      elsif source == "filename" && @explicit_date
+        # Jekyll otherwise treats dates equal to site.time as implicit defaults.
+        return data
+      end
+      super
     end
   end
 
@@ -27,6 +43,11 @@ module ScheduledPosts
 
   module_function
 
+  def valid_date?(value)
+    match = /\A(\d{4})-(\d{2})-(\d{2})\z/.match(value)
+    match && Date.valid_date?(*match.captures.map(&:to_i))
+  end
+
   def read(site)
     directory = File.join(site.source, "_scheduled")
     return unless File.directory?(directory)
@@ -34,7 +55,8 @@ module ScheduledPosts
     languages = Array(site.config["languages"])
     Dir[File.join(directory, "**", "*.md")].each do |source|
       relative = source.delete_prefix("#{directory}/").split("/")
-      unless relative.length == 2 && languages.include?(relative.first) && Jekyll::Document::DATE_FILENAME_MATCHER.match?(relative.last)
+      match = Jekyll::Document::DATE_FILENAME_MATCHER.match(relative.last)
+      unless relative.length == 2 && languages.include?(relative.first) && match && valid_date?(match[1]) && !match[2].empty?
         raise Jekyll::Errors::FatalException, "Invalid scheduled post path: #{source}"
       end
       target = File.join(site.source, "_posts", *relative)
