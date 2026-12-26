@@ -1567,13 +1567,16 @@ code {
   word-wrap: break-word;
 }
 
-// Transitioning Themes
-html.transition,
-html.transition *,
-html.transition *:before,
-html.transition *:after {
-  transition: all 750ms !important;
-  transition-delay: 0 !important;
+// Theme changes should not animate geometry or replace component transitions.
+@media (prefers-reduced-motion: no-preference) {
+  :where(html.transition, html.transition *),
+  :where(html.transition *)::before,
+  :where(html.transition *)::after {
+    transition:
+      color 250ms,
+      background-color 250ms,
+      border-color 250ms;
+  }
 }
 
 // Extra Markdown style (post Customization)

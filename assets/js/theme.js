@@ -24,20 +24,23 @@ let setThemeSetting = (themeSetting) => {
     // Storage restrictions prevent persistence, but should not stop the theme.
   }
 
-  document.documentElement.setAttribute("data-theme-setting", themeSetting);
-
   applyTheme();
 };
 
 // Apply the computed dark or light theme to the website.
 let applyTheme = () => {
-  let theme = determineComputedTheme();
+  const root = document.documentElement;
+  const theme = determineComputedTheme();
+  // PurgeCSS needs the literal attribute names to retain the theme selectors.
+  root.setAttribute("data-theme-setting", currentThemeSetting);
+  if (root.dataset.theme === theme) return;
 
-  transTheme();
+  // Initial rendering should never fade in or delay responsive layout.
+  if (root.dataset.theme) transTheme();
   setHighlight(theme);
   setGiscusTheme(theme);
 
-  document.documentElement.setAttribute("data-theme", theme);
+  root.setAttribute("data-theme", theme);
 
   // Add class to tables.
   let tables = document.getElementsByTagName("table");
@@ -81,9 +84,11 @@ let setGiscusTheme = (theme) => {
   });
 };
 
+let themeTransitionTimer;
 let transTheme = () => {
+  window.clearTimeout(themeTransitionTimer);
   document.documentElement.classList.add("transition");
-  window.setTimeout(() => {
+  themeTransitionTimer = window.setTimeout(() => {
     document.documentElement.classList.remove("transition");
   }, 500);
 };
@@ -122,9 +127,9 @@ let determineComputedTheme = () => {
 };
 
 let initTheme = () => {
-  let themeSetting = determineThemeSetting();
-
-  setThemeSetting(themeSetting);
+  // A failed read must not replace a saved preference with the fallback.
+  currentThemeSetting = determineThemeSetting();
+  applyTheme();
 
   // Add event listener to the theme toggle button.
   document.addEventListener("DOMContentLoaded", function () {
@@ -136,7 +141,5 @@ let initTheme = () => {
   });
 
   // Add event listener to the system theme preference change.
-  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", ({ matches }) => {
-    applyTheme();
-  });
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
 };
