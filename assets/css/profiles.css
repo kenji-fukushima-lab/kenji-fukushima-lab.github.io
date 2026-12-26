@@ -112,7 +112,7 @@
 .people-social-link::after {
   content: attr(data-tooltip);
   bottom: calc(100% + 0.4rem);
-  transform: translate(-50%, 0.2rem);
+  transform: translate(var(--tooltip-shift, -50%), 0.2rem);
   padding: 0.18rem 0.42rem;
   border-radius: 999px;
   background: var(--global-text-color);
@@ -140,7 +140,19 @@
 .people-social-link:focus-visible::after {
   opacity: 1;
   visibility: visible;
-  transform: translate(-50%, 0);
+  transform: translate(var(--tooltip-shift, -50%), 0);
+}
+
+/* A centered label on the last icon in a wrapped row can extend past the viewport. */
+@media (max-width: 767px) {
+  .people-social-link::after {
+    --tooltip-shift: 0px;
+    left: auto;
+    right: 0;
+    min-width: 100%;
+    width: max-content;
+    text-align: center;
+  }
 }
 
 .people-social-icons i {
