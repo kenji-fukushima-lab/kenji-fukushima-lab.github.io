@@ -13,9 +13,15 @@ function setupMobileNavigation() {
     });
   }
 
+  const mobileMenuOpen = () => menu.classList.contains("show") && toggle.getClientRects().length > 0;
+
+  // The fixed menu must not cover the next link when tabbing into the page.
+  navbar.addEventListener("focusout", (event) => {
+    if (event.relatedTarget && !navbar.contains(event.relatedTarget) && mobileMenuOpen()) toggle.click();
+  });
+
   navbar.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || event.defaultPrevented || !menu.classList.contains("show")) return;
-    if (!toggle.getClientRects().length || menu.querySelector(".dropdown-menu.show")) return;
+    if (event.key !== "Escape" || event.defaultPrevented || !mobileMenuOpen() || menu.querySelector(".dropdown-menu.show")) return;
     event.preventDefault();
     toggle.click();
     toggle.focus();

@@ -39,6 +39,25 @@ for (const [prefix, skipName, topName] of [
 test.describe("navigation without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 
+  for (const prefix of ["", "/ja"]) {
+    test(`mobile links and language switch work without scripts at ${prefix || "/"}`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 568 });
+      await page.goto(`${prefix}/people/`);
+      const nav = page.locator("#navbar");
+      await expect(nav.locator("button:visible")).toHaveCount(0);
+      await expect(page.locator("#progress")).toBeHidden();
+      const access = nav.locator(`a[href="${prefix}/access/"]`);
+      await expect(access).toBeInViewport({ ratio: 1 });
+      await access.press("Enter");
+      await expect(page).toHaveURL(`${prefix}/access/`);
+      await nav.locator('[data-analytics-event="language_switch"]').press("Enter");
+      await expect(page).toHaveURL(prefix ? "/access/" : "/ja/access/");
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("main")).toBeFocused();
+    });
+  }
+
   test("skip link reaches the main landmark below the fixed header", async ({ page }) => {
     await page.goto("/people/");
     await page.keyboard.press("Tab");
@@ -48,6 +67,21 @@ test.describe("navigation without JavaScript", () => {
     expect((await main.boundingBox()).y).toBeGreaterThanOrEqual((await page.locator("#navbar").boundingBox()).height);
   });
 });
+
+for (const prefix of ["", "/ja"]) {
+  test(`landscape navigation keeps every link and control in view at ${prefix || "/"}`, async ({ page }) => {
+    await page.setViewportSize({ width: 667, height: 320 });
+    await page.goto(`${prefix}/people/`);
+    const menu = page.locator("#navbarNav");
+    if (await menu.isHidden()) await page.locator(".navbar-toggler").press("Enter");
+    await expect(menu).toBeVisible();
+    for (const control of await menu.locator("a, button").all()) {
+      await expect(control).toBeInViewport({ ratio: 1 });
+    }
+    await menu.locator('[data-analytics-event="language_switch"]').press("Enter");
+    await expect(page).toHaveURL(prefix ? "/people/" : "/ja/people/");
+  });
+}
 
 test("reading progress follows the scroll range when the blog is filtered and reset", async ({ page }) => {
   await page.addInitScript(() => {
@@ -137,6 +171,13 @@ for (const [prefix, toggleName, searchName, blockJQuery] of [
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await toggle.press("Space");
     await expect(menu).toHaveClass(/\bshow\b/);
+    await menu.locator("#light-toggle").press("Tab");
+    await expect(menu).toBeHidden();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    const next = page.locator("#main-content :focus");
+    await expect(next).toBeInViewport();
+    expect((await next.boundingBox()).y).toBeGreaterThanOrEqual((await page.locator("#navbar").boundingBox()).height);
+    await toggle.press("Enter");
     await menu.getByRole("button", { name: searchName }).click();
     await expect(page.locator(".pagefind-ui__search-input")).toBeFocused();
     await page.keyboard.press("Escape");

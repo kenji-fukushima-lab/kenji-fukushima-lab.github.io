@@ -756,54 +756,137 @@ html[data-theme="dark"] .pagefind-modal-shell__dialog {
   }
 }
 
-.nav-tooltip-trigger {
-  position: relative;
+// Keep the full bilingual menu reachable on tablets and short landscape screens.
+// Match the navbar-expand-lg breakpoint in header.liquid.
+@media (max-width: 991.98px) {
+  #navbar {
+    opacity: 1;
+  }
+
+  #navbarNav .nav-sections {
+    flex-flow: row wrap;
+    text-align: center;
+
+    > li {
+      flex: 1 0 8rem;
+    }
+  }
+
+  #navbarNav .nav-tools {
+    flex-direction: row;
+    margin-top: 0.25rem;
+    border-top: 1px solid var(--global-divider-color);
+    text-align: center;
+
+    > li {
+      flex: 1;
+    }
+  }
+
+  #navbarNav #light-toggle i {
+    padding: 0;
+  }
+
+  #navbarNav .nav-tooltip-trigger {
+    display: inline-grid;
+    grid-template-rows: 1.25rem auto;
+    place-items: center;
+    gap: 0.35rem;
+    padding: 0.5rem 0;
+
+    .nav-link {
+      padding: 0;
+    }
+
+    &::after {
+      content: attr(data-tooltip);
+      font-size: 0.75rem;
+      line-height: 1.25;
+      white-space: normal;
+      text-wrap: balance;
+    }
+  }
+
+  @media (scripting: enabled) {
+    #navbarNav {
+      max-height: calc(100dvh - 4rem);
+      overflow-y: auto;
+    }
+  }
+
+  @media (scripting: none) {
+    body.fixed-top-nav {
+      padding-top: 0;
+    }
+
+    #navbar {
+      position: static;
+    }
+
+    #navbarNav {
+      display: block;
+    }
+  }
 }
 
-.nav-tooltip-trigger::before,
-.nav-tooltip-trigger::after {
-  position: absolute;
-  left: 50%;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition:
-    opacity 0.14s ease,
-    transform 0.14s ease,
-    visibility 0.14s ease;
-  z-index: 20;
+@media (scripting: none) {
+  #navbar .navbar-toggler,
+  #navbar .nav-script-control,
+  #progress {
+    display: none;
+  }
 }
 
-.nav-tooltip-trigger::before {
-  content: "";
-  top: calc(100% + 0.1rem);
-  transform: translate(-50%, -0.18rem);
-  border-width: 0 0.28rem 0.32rem;
-  border-style: solid;
-  border-color: transparent transparent var(--global-text-color);
-}
+@media (min-width: 992px) {
+  .nav-tooltip-trigger {
+    position: relative;
+  }
 
-.nav-tooltip-trigger::after {
-  content: attr(data-tooltip);
-  top: calc(100% + 0.4rem);
-  transform: translate(-50%, -0.18rem);
-  padding: 0.18rem 0.42rem;
-  border-radius: 999px;
-  background: var(--global-text-color);
-  box-shadow: 0 6px 16px color-mix(in srgb, var(--global-text-color) 18%, transparent);
-  color: var(--global-bg-color);
-  font-size: 0.68rem;
-  line-height: 1.2;
-  white-space: nowrap;
-}
+  .nav-tooltip-trigger::before,
+  .nav-tooltip-trigger::after {
+    position: absolute;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(-0.18rem);
+    transition:
+      opacity 0.14s ease,
+      transform 0.14s ease,
+      visibility 0.14s ease;
+    z-index: 20;
+  }
 
-.nav-tooltip-trigger:hover::before,
-.nav-tooltip-trigger:hover::after,
-.nav-tooltip-trigger:focus-visible::before,
-.nav-tooltip-trigger:focus-visible::after {
-  opacity: 1;
-  visibility: visible;
-  transform: translate(-50%, 0);
+  .nav-tooltip-trigger::before {
+    content: "";
+    left: calc(50% - 0.28rem);
+    top: calc(100% + 0.1rem);
+    border-width: 0 0.28rem 0.32rem;
+    border-style: solid;
+    border-color: transparent transparent var(--global-text-color);
+  }
+
+  .nav-tooltip-trigger::after {
+    content: attr(data-tooltip);
+    top: calc(100% + 0.4rem);
+    right: 0;
+    padding: 0.18rem 0.42rem;
+    border-radius: 999px;
+    background: var(--global-text-color);
+    box-shadow: 0 6px 16px color-mix(in srgb, var(--global-text-color) 18%, transparent);
+    color: var(--global-bg-color);
+    font-size: 0.68rem;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .nav-tooltip-trigger:hover::before,
+  .nav-tooltip-trigger:hover::after,
+  .nav-tooltip-trigger:focus-visible::before,
+  .nav-tooltip-trigger:focus-visible::after {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+  }
 }
 
 // Social (bottom)

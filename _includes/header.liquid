@@ -5,7 +5,7 @@
   <nav
     id="navbar"
     tabindex="-1"
-    class="navbar navbar-light navbar-expand-sm {% if site.navbar_fixed %}fixed-top{% else %}sticky-top{% endif %}"
+    class="navbar navbar-light navbar-expand-lg {% if site.navbar_fixed %}fixed-top{% else %}sticky-top{% endif %}"
     aria-label="{{ navigation.label }}"
   >
     <div class="container">
@@ -61,7 +61,7 @@
       </button>
 
       <div class="collapse navbar-collapse text-right" id="navbarNav">
-        <ul class="navbar-nav ml-auto flex-nowrap">
+        <ul class="navbar-nav nav-sections ml-auto">
           <!-- Other pages -->
           {% assign sorted_pages = site.pages | sort: 'nav_order' %}
           {% for p in sorted_pages %}
@@ -132,9 +132,11 @@
               {% endif %}
             {% endif %}
           {% endfor %}
+        </ul>
+        <ul class="navbar-nav nav-tools">
           {% if site.search_enabled %}
             <!-- Search -->
-            <li class="nav-item">
+            <li class="nav-item nav-script-control">
               <button
                 id="search-toggle"
                 class="nav-tooltip-trigger"
@@ -315,7 +317,7 @@
           {% endif %}
           {% if site.enable_darkmode %}
             <!-- Toggle theme mode -->
-            <li class="toggle-container">
+            <li class="toggle-container nav-script-control">
               <button
                 id="light-toggle"
                 class="nav-tooltip-trigger"
