@@ -54,6 +54,25 @@ test("accepts genuinely inapplicable audits but still rejects missing results", 
   assert.equal(validateReport(measured, { "target-size": "error" }).failures.length, 1);
 });
 
+test("requires LCP in milliseconds and never treats the audit score as elapsed time", () => {
+  const id = "largest-contentful-paint";
+  for (const audit of [{ score: 0.4 }, { score: 1, numericValue: null }, { scoreDisplayMode: "notApplicable" }]) {
+    const measured = { audits: { [id]: audit } };
+    assert.deepEqual(validateReport(measured, { [id]: assertions[id] }).failures, [`${id}: result is missing or invalid`]);
+  }
+});
+
+test("score assertions use the audit score even when a numeric measurement is present", () => {
+  const measured = {
+    audits: {
+      "document-title": { score: 0, numericValue: 1 },
+      "color-contrast": { score: 1, numericValue: 42 },
+    },
+  };
+  const result = validateReport(measured, { "document-title": "error", "color-contrast": "error" });
+  assert.deepEqual(result.failures, ["document-title: audit score is 0"]);
+});
+
 test("the CLI validates a single report immediately and rejects an empty directory", () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "lighthouse-report-"));
   try {

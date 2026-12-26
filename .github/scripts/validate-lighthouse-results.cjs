@@ -22,14 +22,18 @@ function resourceValue(report, assertionId) {
   return item?.[lighthouseProperty];
 }
 
-function measuredValue(report, assertionId) {
+function measuredValue(report, assertionId, options) {
   if (assertionId.startsWith("categories:")) {
     return report.categories?.[assertionId.slice("categories:".length)]?.score;
   }
   if (assertionId.startsWith("resource-summary:")) {
     return resourceValue(report, assertionId);
   }
-  return report.audits?.[assertionId]?.numericValue ?? report.audits?.[assertionId]?.score;
+  // An audit can include both a normalized score and a measurement in units
+  // such as milliseconds. Neither can substitute for the other.
+  const audit = report.audits?.[assertionId];
+  const limits = options ?? assertionParts(config.ci.assert.assertions[assertionId] ?? "off").options;
+  return limits.maxNumericValue !== undefined ? audit?.numericValue : audit?.score;
 }
 
 function validateReport(report, assertions) {
@@ -41,11 +45,11 @@ function validateReport(report, assertions) {
     if (level === "off") {
       continue;
     }
-    if (report.audits?.[assertionId]?.scoreDisplayMode === "notApplicable") {
+    if (options.maxNumericValue === undefined && report.audits?.[assertionId]?.scoreDisplayMode === "notApplicable") {
       continue;
     }
 
-    const value = measuredValue(report, assertionId);
+    const value = measuredValue(report, assertionId, options);
     let message = null;
     if (!Number.isFinite(value)) {
       message = `${assertionId}: result is missing or invalid`;
