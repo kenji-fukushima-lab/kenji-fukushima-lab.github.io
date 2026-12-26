@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import http.client
 import re
 import sys
 import time
@@ -17,6 +18,7 @@ DEFAULT_ATTEMPTS = 30
 DEFAULT_INTERVAL_SECONDS = 10.0
 DEFAULT_TIMEOUT_SECONDS = 15.0
 USER_AGENT = "Mozilla/5.0 (compatible; kflab-deployment-verifier/1.0; +https://github.com)"
+COMMIT_SHA = re.compile(r"[0-9a-fA-F]{40}")
 
 
 def build_marker_url(base_url: str, marker_path: str, expected_sha: str, attempt: int) -> str:
@@ -57,8 +59,14 @@ def wait_for_deployment(
             if actual_sha == expected_sha:
                 print(f"Public deployment verified on attempt {attempt}: {expected_sha}")
                 return
-            last_detail = f"served {actual_sha or 'an empty marker'}"
-        except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError) as error:
+            if not actual_sha:
+                last_detail = "served an empty marker"
+            elif COMMIT_SHA.fullmatch(actual_sha):
+                last_detail = f"served {actual_sha}"
+            else:
+                # An intermediary may serve an HTML error page with HTTP 200.
+                last_detail = f"served an invalid marker ({len(actual_sha)} characters)"
+        except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.IncompleteRead, UnicodeDecodeError) as error:
             last_detail = str(error)
 
         print(f"Deployment not current on attempt {attempt}/{attempts}: {last_detail}", flush=True)
@@ -78,7 +86,7 @@ def main() -> int:
     parser.add_argument("--timeout-seconds", type=float, default=DEFAULT_TIMEOUT_SECONDS)
     args = parser.parse_args()
 
-    if not re.fullmatch(r"[0-9a-fA-F]{40}", args.expected_sha):
+    if not COMMIT_SHA.fullmatch(args.expected_sha):
         parser.error("--expected-sha must be a 40-character hexadecimal commit SHA")
     if args.attempts < 1:
         parser.error("--attempts must be at least 1")
