@@ -526,6 +526,11 @@ def optimize_image_asset(data: bytes, extension: str, source_url: str, warnings:
     raise InputError(f"Attachment could not be reduced below {MAX_IMAGE_BYTES} bytes automatically: {source_url}")
 
 
+def occupied_image_stems(directory: pathlib.Path) -> set[str]:
+    # ImageMagick drops the source extension when naming e.g. photo-240.webp.
+    return {path.stem.casefold() for path in directory.iterdir() if path.suffix.lower() in RASTER_IMAGE_EXTENSIONS}
+
+
 def replace_attachment_images(
     markdown: str,
     date_str: str,
@@ -540,6 +545,7 @@ def replace_attachment_images(
     cache: Dict[str, str] = {}
     counter = 0
     image_numbers = count(1)
+    reserved_stems = occupied_image_stems(IMAGES_ROOT)
     total_bytes = 0
 
     def localize_attachment(url: str, alt: str) -> str | None:
@@ -573,7 +579,10 @@ def replace_attachment_images(
 
         # Reopening a merged issue must not replace the original article's photos.
         for number in image_numbers:
-            filename = f"{date_str}_{slug}_issue{issue_number}_{number:02d}{extension}"
+            stem = f"{date_str}_{slug}_issue{issue_number}_{number:02d}"
+            if stem.casefold() in reserved_stems:
+                continue
+            filename = f"{stem}{extension}"
             output_path = IMAGES_ROOT / filename
             try:
                 image_file = output_path.open("xb")

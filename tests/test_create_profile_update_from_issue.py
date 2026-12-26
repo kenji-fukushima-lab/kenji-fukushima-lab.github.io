@@ -322,6 +322,25 @@ class CreateProfileUpdateFromIssueTests(unittest.TestCase):
             self.assertTrue((images / "author-2.png").is_file())
             self.assertTrue(profile.read_text().endswith("image: people/author-2.png\n---\nBody\n"))
 
+    def test_photo_format_change_does_not_reuse_an_existing_responsive_image_stem(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            profile = root / "_profiles/current_members/author.md"
+            profile.parent.mkdir(parents=True)
+            profile.write_text("---\nname: Author\ngithub: author\nimage: people/author.jpg\n---\n")
+            images = root / "assets/img/people"
+            images.mkdir(parents=True)
+            (images / "author.jpg").write_bytes(b"previous photo")
+            (images / "author-2.webp").write_bytes(b"other photo")
+            buffer = io.BytesIO()
+            Image.new("RGB", (16, 16), color="green").save(buffer, format="PNG")
+            output = self.submit_photo(root, "author", buffer.getvalue())
+            self.assertEqual((images / "author.jpg").read_bytes(), b"previous photo")
+            self.assertEqual((images / "author-2.webp").read_bytes(), b"other photo")
+            self.assertEqual((images / "author-3.png").read_bytes(), buffer.getvalue())
+            self.assertEqual(MODULE.read_profile_data(profile)["image"], "people/author-3.png")
+            self.assertIn("assets/img/people/author-3.png", output["add_paths"])
+
     def test_main_converts_webp_photo_only_update_and_outputs_add_paths(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             repo_root = pathlib.Path(tmpdir)

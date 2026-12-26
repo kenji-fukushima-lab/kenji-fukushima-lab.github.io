@@ -660,9 +660,10 @@ def save_profile_photo_attachment(
 
   PROFILE_IMAGES_ROOT.mkdir(parents=True, exist_ok=True)
   output_path = PROFILE_IMAGES_ROOT / f"{stem}{extension}"
-  # A legacy filename or a change of format can collide with another asset.
+  # Only an in-place update can reuse an existing photo's WebP derivatives.
+  reserved_stems = blog_post_automation.occupied_image_stems(PROFILE_IMAGES_ROOT)
   suffix = 2
-  while output_path.exists() and f"people/{output_path.name}" != profile_data.get("image"):
+  while output_path.stem.casefold() in reserved_stems and f"people/{output_path.name}" != profile_data.get("image"):
     output_path = PROFILE_IMAGES_ROOT / f"{stem}-{suffix}{extension}"
     suffix += 1
   relative_asset_path = output_path.relative_to(REPO_ROOT).as_posix()

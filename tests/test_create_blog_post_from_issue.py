@@ -156,15 +156,18 @@ class CreateBlogPostFromIssueTests(unittest.TestCase):
             images = pathlib.Path(tmp)
             existing = images / "2026-10-02_report_issue23_01.png"
             existing.write_bytes(b"already published")
+            other_format = images / "2026-10-02_report_issue23_02.JPG"
+            other_format.write_bytes(b"another published photo")
             with (
                 mock.patch.object(MODULE, "IMAGES_ROOT", images),
                 mock.patch.object(MODULE, "download_attachment", return_value=(buffer.getvalue(), "image/png")) as download,
             ):
                 markdown, paths, warnings = MODULE.replace_attachment_images(body, "2026-10-02", "report", 23)
             self.assertEqual(existing.read_bytes(), b"already published")
+            self.assertEqual(other_format.read_bytes(), b"another published photo")
             self.assertEqual(download.call_count, 2)
             self.assertEqual(warnings, [])
-            self.assertEqual(paths, [f"/assets/img/posts/2026-10-02_report_issue23_{n:02d}.png" for n in (2, 3)])
+            self.assertEqual(paths, [f"/assets/img/posts/2026-10-02_report_issue23_{n:02d}.png" for n in (3, 4)])
             for path, occurrences in zip(paths, [2, 1]):
                 self.assertEqual(markdown.count(path.lstrip("/")), occurrences)
                 self.assertEqual((images / pathlib.Path(path).name).read_bytes(), buffer.getvalue())
