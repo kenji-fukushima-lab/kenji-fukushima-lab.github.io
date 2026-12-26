@@ -1,5 +1,49 @@
 const { test, expect } = require("@playwright/test");
 
+test("reading progress follows the scroll range when the blog is filtered and reset", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.onload = () => (window.initialLoadHandled = true);
+  });
+  await page.goto("/ja/blog/");
+  const progress = page.locator("#progress");
+  const checkRange = () =>
+    expect
+      .poll(() =>
+        progress.evaluate((bar) => {
+          const root = document.scrollingElement;
+          return bar.max === Math.max(1, root.scrollHeight - root.clientHeight) && bar.value === root.scrollTop;
+        })
+      )
+      .toBe(true);
+  await expect(page.locator(".post-card:visible")).toHaveCount(20);
+  await checkRange();
+  await page.locator("#blogsearch").fill("zzzz-no-matching-post");
+  await expect(page.locator(".blog-empty-state")).toBeVisible();
+  await checkRange();
+  await page.locator("#blog-reset-filters").click();
+  await expect(page.locator(".post-card:visible")).toHaveCount(20);
+  await page.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight));
+  await expect.poll(() => progress.evaluate((bar) => bar.position)).toBe(1);
+  expect(await page.evaluate(() => window.initialLoadHandled)).toBe(true);
+});
+
+test("mobile reading progress works without jQuery and ignores the expanded menu height", async ({ page }) => {
+  await page.route("**/jquery@*/**", (route) => route.abort());
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/people/");
+  const toggle = page.locator(".navbar-toggler");
+  const navbar = page.locator("#navbar");
+  const closedHeight = (await navbar.boundingBox()).height;
+  await toggle.click();
+  await expect(page.locator("#navbarNav")).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 740 });
+  await expect(page.locator("body")).toHaveCSS("padding-top", `${closedHeight}px`);
+  await toggle.click();
+  await expect(page.locator("#navbarNav")).toBeHidden();
+  await page.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight));
+  await expect.poll(() => page.locator("#progress").evaluate((bar) => bar.position)).toBe(1);
+});
+
 for (const [prefix, label, institute, progress] of [
   ["", "Main navigation", "National Institute of Genetics website", "Reading progress"],
   ["/ja", "メインナビゲーション", "国立遺伝学研究所のウェブサイト", "ページの閲覧位置"],
