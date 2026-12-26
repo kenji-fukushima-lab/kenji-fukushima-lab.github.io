@@ -1,17 +1,28 @@
+{% assign navigation = site.data[site.active_lang].strings.navigation %}
 <header>
   <!-- Nav Bar -->
-  <nav id="navbar" class="navbar navbar-light navbar-expand-sm {% if site.navbar_fixed %}fixed-top{% else %}sticky-top{% endif %}" role="navigation">
+  <nav
+    id="navbar"
+    class="navbar navbar-light navbar-expand-sm {% if site.navbar_fixed %}fixed-top{% else %}sticky-top{% endif %}"
+    aria-label="{{ navigation.label }}"
+  >
     <div class="container">
       <a
         class="navbar-brand navbar-nig-logo"
         href="https://www.nig.ac.jp/nig/"
         target="_blank"
         rel="noopener noreferrer"
-        aria-label="National Institute of Genetics website"
+        aria-label="{{ navigation.institute }}"
       >
-        <img src="{{ '/assets/img/nig-logo.svg' | relative_url }}" width="247" height="265" alt="National Institute of Genetics logo">
+        <img src="{{ '/assets/img/nig-logo.svg' | relative_url }}" width="247" height="265" alt="">
       </a>
-      <a class="navbar-brand title font-weight-lighter" href="{{ site.baseurl }}/">
+      <a
+        class="navbar-brand title font-weight-lighter"
+        href="{{ site.baseurl }}/"
+        {% if page.url == '/' %}
+          aria-current="page"
+        {% endif %}
+      >
         {% if site.title == 'blank' %}
           {% if site.first_name %}
             <span class="font-weight-bold">
@@ -40,9 +51,8 @@
         data-target="#navbarNav"
         aria-controls="navbarNav"
         aria-expanded="false"
-        aria-label="Toggle navigation"
+        aria-label="{{ navigation.toggle }}"
       >
-        <span class="sr-only">Toggle navigation</span>
         <span class="icon-bar top-bar"></span>
         <span class="icon-bar middle-bar"></span>
         <span class="icon-bar bottom-bar"></span>
@@ -70,11 +80,11 @@
                     data-toggle="dropdown"
                     aria-haspopup="true"
                     aria-expanded="false"
+                    {% if page.title == p.title or has_active_child %}
+                      aria-current="location"
+                    {% endif %}
                   >
                     {{- p.title }}
-                    {% if page.title == p.title or has_active_child %}
-                      <span class="sr-only">(current)</span>
-                    {% endif %}
                   </a>
                   <div class="dropdown-menu dropdown-menu-right" aria-labelledby="navbarDropdown">
                     {% for child in p.children %}
@@ -83,6 +93,9 @@
                       {% else %}
                         <a
                           class="dropdown-item {% if page.title == child.title %}active{% endif %}"
+                          {% if page.title == child.title %}
+                            aria-current="page"
+                          {% endif %}
                           href="{% if child.permalink contains '://' %}{{ child.permalink }}{% else %}{{ child.permalink | relative_url }}{% endif %}"
                         >
                           {{- child.title -}}
@@ -93,7 +106,8 @@
                 </li>
               {% else %}
                 {% assign parent_link = p.permalink | remove: 'index.html' %}
-                <li class="nav-item {% if page.url contains parent_link %}active{% endif %}">
+                {% assign section_path = page.url | slice: 0, parent_link.size %}
+                <li class="nav-item {% if section_path == parent_link %}active{% endif %}">
                   {%- if p.permalink contains '://' -%}
                     {%- assign url = p.permalink -%}
                   {%- elsif p.permalink contains '/blog/' -%}
@@ -101,23 +115,21 @@
                   {%- else -%}
                     {%- assign url = p.url -%}
                   {%- endif %}
-                  <a class="nav-link" href="{{ url | relative_url }}">
-                    {{- p.title }}
-                    {% if page.url contains p.url %}
-                      <span class="sr-only">(current)</span>
+                  <a
+                    class="nav-link"
+                    href="{{ url | relative_url }}"
+                    {% if page.url == parent_link %}
+                      aria-current="page"
+                    {% elsif section_path == parent_link %}
+                      aria-current="location"
                     {% endif %}
+                  >
+                    {{- p.title -}}
                   </a>
                 </li>
               {% endif %}
             {% endif %}
           {% endfor %}
-          {% if site.active_lang == 'ja' %}
-            {% assign search_tooltip = 'サイト内検索' %}
-            {% assign theme_toggle_tooltip = '表示モードを切り替え' %}
-          {% else %}
-            {% assign search_tooltip = 'Search this site' %}
-            {% assign theme_toggle_tooltip = 'Change theme' %}
-          {% endif %}
           {% if site.search_enabled %}
             <!-- Search -->
             <li class="nav-item">
@@ -125,21 +137,16 @@
                 id="search-toggle"
                 class="nav-tooltip-trigger"
                 type="button"
-                data-tooltip="{{ search_tooltip }}"
-                aria-label="{{ search_tooltip }}"
+                data-tooltip="{{ navigation.search }}"
+                aria-label="{{ navigation.search }}"
                 onclick="openSearchModal()"
               >
                 <span class="nav-link"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></span>
               </button>
             </li>
           {% endif %}
-          <!-- Toogle language -->
+          <!-- Toggle language -->
           {% assign available_languages = site.languages %}
-          {% if site.active_lang == 'ja' %}
-            {% assign language_menu_tooltip = '言語を選択' %}
-          {% else %}
-            {% assign language_menu_tooltip = 'Choose language' %}
-          {% endif %}
           {% if page['lang-exclusive'] %}
             {% assign available_languages = page['lang-exclusive'] %}
           {% elsif page.url contains '/blog/' and page.layout %}
@@ -223,15 +230,15 @@
                 </a>
               </li>
             {% else %}
-              <li class="nav-item dropdown {% if page.title == p.title %}active{% endif %}">
+              <li class="nav-item dropdown">
                 <a
                   class="nav-link dropdown-toggle nav-tooltip-trigger"
                   href="#"
                   id="navbarDropdown"
                   role="button"
                   data-toggle="dropdown"
-                  data-tooltip="{{ language_menu_tooltip }}"
-                  aria-label="{{ language_menu_tooltip }}"
+                  data-tooltip="{{ navigation.language }}"
+                  aria-label="{{ navigation.language }}"
                   aria-haspopup="true"
                   aria-expanded="false"
                 >
@@ -246,9 +253,6 @@
                   {% else %}
                     {{- site.active_lang | upcase }}
                   {%- endif -%}
-                  {% if page.title == p.title %}
-                    <span class="sr-only">(current)</span>
-                  {% endif %}
                 </a>
                 <div class="dropdown-menu dropdown-menu-right" aria-labelledby="navbarDropdown">
                   {% assign language_set = false %}
@@ -308,14 +312,14 @@
             {% endif %}
           {% endif %}
           {% if site.enable_darkmode %}
-            <!-- Toogle theme mode -->
+            <!-- Toggle theme mode -->
             <li class="toggle-container">
               <button
                 id="light-toggle"
                 class="nav-tooltip-trigger"
                 type="button"
-                data-tooltip="{{ theme_toggle_tooltip }}"
-                aria-label="{{ theme_toggle_tooltip }}"
+                data-tooltip="{{ navigation.theme }}"
+                aria-label="{{ navigation.theme }}"
               >
                 <i class="fa-solid fa-circle-half-stroke" id="light-toggle-system" aria-hidden="true"></i>
                 <i class="fa-solid fa-moon" id="light-toggle-dark" aria-hidden="true"></i>
@@ -329,7 +333,7 @@
   </nav>
   {% if site.enable_progressbar %}
     <!-- Scrolling Progress Bar -->
-    <progress id="progress" value="0">
+    <progress id="progress" value="0" aria-label="{{ navigation.progress }}">
       <div class="progress-container">
         <span class="progress-bar"></span>
       </div>

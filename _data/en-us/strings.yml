@@ -66,6 +66,14 @@ newsletter:
   subscribe_to_receive: "Subscribe to be notified of future articles:"
   too_many_signups: "Too many signups, please try again in a little while"
   wait: "Please wait..."
+navigation:
+  label: Main navigation
+  toggle: Toggle navigation
+  institute: National Institute of Genetics website
+  progress: Reading progress
+  search: Search this site
+  theme: Change theme
+  language: Choose language
 no_news: No news yet.
 no_posts: "No posts yet."
 pagination:

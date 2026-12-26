@@ -69,6 +69,15 @@ newsletter:
   too_many_signups: サインアップが多すぎます。しばらくしてからお試しください。
   wait: お待ちください...
 
+navigation:
+  label: メインナビゲーション
+  toggle: メニューを開閉
+  institute: 国立遺伝学研究所のウェブサイト
+  progress: ページの閲覧位置
+  search: サイト内検索
+  theme: 表示モードを切り替え
+  language: 言語を選択
+
 no_news: 現在ニュースはありません
 no_posts: 現在記事はありません
 
