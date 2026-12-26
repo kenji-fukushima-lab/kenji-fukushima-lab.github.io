@@ -148,6 +148,27 @@ class CreateBlogPostFromIssueTests(unittest.TestCase):
         self.assertIn("&#123;&#37;", figure)
         self.assertIn("&quot;quote&quot;", figure)
 
+    def test_reopened_issue_preserves_previous_photos_and_reuses_repeated_attachments(self) -> None:
+        buffer = io.BytesIO()
+        Image.new("RGB", (16, 16), color="green").save(buffer, format="PNG")
+        body = "\n".join(f"![Photo {i}](https://github.com/user-attachments/assets/{i})" for i in [1, 2, 1])
+        with tempfile.TemporaryDirectory() as tmp:
+            images = pathlib.Path(tmp)
+            existing = images / "2026-10-02_report_issue23_01.png"
+            existing.write_bytes(b"already published")
+            with (
+                mock.patch.object(MODULE, "IMAGES_ROOT", images),
+                mock.patch.object(MODULE, "download_attachment", return_value=(buffer.getvalue(), "image/png")) as download,
+            ):
+                markdown, paths, warnings = MODULE.replace_attachment_images(body, "2026-10-02", "report", 23)
+            self.assertEqual(existing.read_bytes(), b"already published")
+            self.assertEqual(download.call_count, 2)
+            self.assertEqual(warnings, [])
+            self.assertEqual(paths, [f"/assets/img/posts/2026-10-02_report_issue23_{n:02d}.png" for n in (2, 3)])
+            for path, occurrences in zip(paths, [2, 1]):
+                self.assertEqual(markdown.count(path.lstrip("/")), occurrences)
+                self.assertEqual((images / pathlib.Path(path).name).read_bytes(), buffer.getvalue())
+
     def test_original_liquid_and_html_attributes_cannot_bypass_validation(self):
         for body in [
             '<script>alert(1)</script>',
@@ -191,6 +212,7 @@ class CreateBlogPostFromIssueTests(unittest.TestCase):
                 with mock.patch.object(MODULE, 'IMAGES_ROOT', pathlib.Path(tmp)), mock.patch.object(MODULE, setting, limit), mock.patch.object(MODULE, 'download_attachment', return_value=(data, 'image/png')):
                     with self.assertRaises(MODULE.InputError):
                         MODULE.replace_attachment_images(body, '2026-09-22', 'audit', 1)
+                    self.assertEqual(list(pathlib.Path(tmp).iterdir()), [])
 
 
 if __name__ == "__main__":

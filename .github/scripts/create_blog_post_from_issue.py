@@ -23,6 +23,8 @@ import unicodedata
 import warnings as python_warnings
 import urllib.parse
 import urllib.request
+from contextlib import ExitStack
+from itertools import count
 from typing import Dict, List, Tuple
 
 try:
@@ -537,6 +539,7 @@ def replace_attachment_images(
     warnings: List[str] = []
     cache: Dict[str, str] = {}
     counter = 0
+    image_numbers = count(1)
     total_bytes = 0
 
     def localize_attachment(url: str, alt: str) -> str | None:
@@ -551,8 +554,6 @@ def replace_attachment_images(
         counter += 1
         if counter > MAX_ATTACHMENTS:
             raise InputError(f"At most {MAX_ATTACHMENTS} attachments are allowed")
-        basename = f"{date_str}_{slug}_issue{issue_number}_{counter:02d}"
-
         try:
             data, content_type = download_attachment(url)
         except InputError:
@@ -570,9 +571,18 @@ def replace_attachment_images(
 
         data, extension = optimize_image_asset(data, extension, url, warnings)
 
-        filename = f"{basename}{extension}"
-        output_path = IMAGES_ROOT / filename
-        output_path.write_bytes(data)
+        # Reopening a merged issue must not replace the original article's photos.
+        for number in image_numbers:
+            filename = f"{date_str}_{slug}_issue{issue_number}_{number:02d}{extension}"
+            output_path = IMAGES_ROOT / filename
+            try:
+                image_file = output_path.open("xb")
+            except FileExistsError:
+                continue
+            with image_file:
+                rollback.callback(output_path.unlink, missing_ok=True)
+                image_file.write(data)
+            break
 
         local_asset_path = f"assets/img/posts/{filename}"
         cache[url] = local_asset_path
@@ -596,8 +606,11 @@ def replace_attachment_images(
             return match.group(0)
         return f"\n\n{replacement}\n\n"
 
-    replaced_markdown = MARKDOWN_IMAGE_PATTERN.sub(_replace_markdown_image, markdown)
-    replaced_markdown = HTML_IMAGE_TAG_PATTERN.sub(_replace_html_image, replaced_markdown)
+    with ExitStack() as rollback:
+        replaced_markdown = MARKDOWN_IMAGE_PATTERN.sub(_replace_markdown_image, markdown)
+        replaced_markdown = HTML_IMAGE_TAG_PATTERN.sub(_replace_html_image, replaced_markdown)
+        validate_generated_body_markdown(replaced_markdown)
+        rollback.pop_all()
     return replaced_markdown, replaced_files, warnings
 
 
@@ -706,8 +719,6 @@ def main() -> int:
         slug=slug,
         issue_number=issue_number,
     )
-    validate_generated_body_markdown(content)
-
     post_markdown = build_markdown(
         title=title,
         date_str=date_str,

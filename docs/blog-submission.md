@@ -55,7 +55,10 @@ permission to publish the images.
   workflow appends `-issue<number>` to the slug. If both names are taken, edit
   the issue and choose a different slug.
 - Images: `assets/img/posts/YYYY-MM-DD_<slug>_issue<number>_<index>.<ext>`, with
-  a two-digit index beginning at `01`. Optimization may change the extension.
+  a two-digit index beginning at `01`. The workflow skips occupied filenames
+  and reuses one file for repeated links to the same attachment. If attachment
+  or body validation fails, it removes only the new images from that submission.
+  Optimization may change the extension.
 
 The workflow applies the `blog-post` label, creates or updates a PR for the
 issue, and requests maintainer review for submissions from other accounts.
