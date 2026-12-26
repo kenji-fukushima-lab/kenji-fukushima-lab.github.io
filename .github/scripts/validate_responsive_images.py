@@ -57,7 +57,8 @@ class ImageValidator(HTMLParser):
                 if width <= 0 or width in widths:
                     raise ValueError(f"invalid or duplicate width descriptor {descriptor}")
                 widths.add(width)
-                decoded = unquote(url.path)
+                # Replacement characters could resolve to a different image.
+                decoded = unquote(url.path, errors="strict")
                 image = ((self.root / decoded.lstrip("/")) if decoded.startswith("/") else (self.page.parent / decoded)).resolve()
                 if not image.is_relative_to(self.root):
                     raise ValueError("image path escapes the generated site")
@@ -75,8 +76,14 @@ class ImageValidator(HTMLParser):
 def validate_site(root):
     errors, dimensions, checked = [], {}, 0
     for page in sorted(root.rglob("*.html")):
+        try:
+            html = page.read_text(encoding="utf-8")
+        except (OSError, UnicodeError) as error:
+            errors.append(f"{page.relative_to(root)}: cannot read HTML: {error}")
+            continue
         validator = ImageValidator(root, page, dimensions)
-        validator.feed(page.read_text(encoding="utf-8"))
+        validator.feed(html)
+        validator.close()
         errors.extend(validator.errors)
         checked += validator.checked
     return errors, checked

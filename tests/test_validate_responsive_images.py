@@ -37,6 +37,29 @@ class ResponsiveImageValidationTest(unittest.TestCase):
             self.assertTrue(any("missing.webp" in error for error in errors))
             self.assertTrue(any("invalid or duplicate width descriptor 0w" in error for error in errors))
 
+    def test_reports_unreadable_pages_and_continues_checking_later_pages(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "bad.html").write_bytes(b"<p>\xff</p>")
+            (root / "broken.html").symlink_to("missing.html")
+            self.site(root, '<img srcset="/small.webp 200w, /absent.webp 480w">')
+            errors, checked = MODULE.validate_site(root)
+            self.assertEqual(1, checked)
+            self.assertEqual(3, len(errors))
+            self.assertTrue(any("bad.html" in error and "utf-8" in error for error in errors))
+            self.assertTrue(any("broken.html" in error for error in errors))
+            self.assertTrue(any("blog/index.html" in error and "absent.webp" in error for error in errors))
+
+    def test_invalid_path_bytes_do_not_match_a_different_filename(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.site(root, '<img srcset="/%FF.webp 200w"><img srcset="/%EF%BF%BD.webp 200w">')
+            (root / "small.webp").rename(root / "\ufffd.webp")
+            errors, checked = MODULE.validate_site(root)
+            self.assertEqual(1, checked)
+            self.assertEqual(1, len(errors))
+            self.assertIn("%FF.webp", errors[0])
+
     def test_checks_duplicate_widths_without_fetching_external_images(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
