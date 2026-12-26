@@ -88,6 +88,31 @@ class BibSyntaxTest(unittest.TestCase):
         valid = self.VALID.replace("A title", r"A {nested} title with \{literal\}")
         self.assertFalse(self.validate(valid).has_errors())
 
+    def test_rejects_duplicate_fields_before_overwriting_the_first_value(self):
+        result = self.validate(self.VALID.replace("title={A title}", 'title={A title}, TITLE="Another"'))
+        self.assertIn("[valid] duplicate field title", "\n".join(result.errors))
+
+    def test_bare_fields_cannot_hide_missing_values_or_separators(self):
+        for fields, message in (
+            ("year=2026 doi={10.1000/example}", "missing comma after field year"),
+            ("year=2026, doi=, month=jan", "missing value for field doi"),
+        ):
+            with self.subTest(fields=fields):
+                result = self.validate(self.VALID.replace("year={2026}", fields))
+                self.assertIn(message, "\n".join(result.errors))
+
+        valid = self.VALID.replace("year={2026}", "year=2026, month=jan, doi={}, note={where x = y}")
+        self.assertEqual([], self.validate(valid).errors)
+
+    def test_duplicate_doi_matches_resolver_prefixes_and_case_across_keys(self):
+        first = self.VALID.replace("year=", "doi={HTTPS://dx.doi.org/10.1000/Example}, year=")
+        second = self.VALID.replace("valid,", "second,").replace("year=", "doi={10.1000/example}, year=")
+        self.assertEqual(["Duplicate DOI: 10.1000/example (entries: valid, second)"], self.validate(first + second).errors)
+
+    def test_rejects_resolver_url_with_no_doi(self):
+        result = self.validate(self.VALID.replace("year=", "doi={https://doi.org/}, year="))
+        self.assertIn("[valid] invalid DOI format", "\n".join(result.errors))
+
     def test_link_export_includes_nonrendered_fields_and_doi(self):
         entry = MODULE.Entry("article", "test", {"doi": "10.1000/example", "correction": "https://example.test/correction"})
         self.assertEqual({"https://doi.org/10.1000/example", "https://example.test/correction"}, MODULE.collect_urls([entry])["test"])

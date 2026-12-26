@@ -182,6 +182,8 @@ def parse_fields_blob(blob: str) -> dict[str, str]:
         field_name = blob[field_start:cursor].strip().lower()
         if not field_name:
             raise ValueError(f"invalid field near {blob[field_start:field_start + 30]!r}")
+        if field_name in fields:
+            raise ValueError(f"duplicate field {field_name}")
 
         while cursor < length and blob[cursor] in " \t\r\n":
             cursor += 1
@@ -190,7 +192,7 @@ def parse_fields_blob(blob: str) -> dict[str, str]:
         cursor += 1
         while cursor < length and blob[cursor] in " \t\r\n":
             cursor += 1
-        if cursor >= length:
+        if cursor >= length or blob[cursor] == ",":
             raise ValueError(f"missing value for field {field_name}")
 
         if blob[cursor] == "{":
@@ -206,6 +208,8 @@ def parse_fields_blob(blob: str) -> dict[str, str]:
             while cursor < length and blob[cursor] not in ",\n\r":
                 cursor += 1
             raw_value = blob[value_start:cursor]
+            if re.search(r"(?:^|\s)[\w-]+\s*=", raw_value):
+                raise ValueError(f"missing comma after field {field_name}")
 
         fields[field_name] = normalize_value(raw_value)
 
@@ -270,7 +274,8 @@ def validate_duplicates(entries: list[Entry]) -> ValidationResult:
 
     seen_doi: dict[str, str] = {}
     for entry in entries:
-        doi = normalize_doi(entry.fields.get("doi", ""))
+        # The site's Liquid DOI filter also folds case before rendering links.
+        doi = normalize_doi(entry.fields.get("doi", "")).lower()
         if not doi:
             continue
         if doi in seen_doi:
@@ -285,10 +290,10 @@ def validate_dois(entries: list[Entry]) -> ValidationResult:
     result = ValidationResult()
     for entry in entries:
         raw_doi = entry.fields.get("doi", "")
-        if not raw_doi:
+        if not normalize_value(raw_doi):
             continue
         doi = normalize_doi(raw_doi)
-        if doi and not DOI_PATTERN.match(doi):
+        if not DOI_PATTERN.match(doi):
             result.errors.append(f"[{entry.key}] invalid DOI format: {raw_doi}")
     return result
 
