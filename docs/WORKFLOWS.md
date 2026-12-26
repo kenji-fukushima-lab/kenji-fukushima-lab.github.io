@@ -272,6 +272,11 @@ commit `_site`.
 
 ### Isolated production output
 
+Jekyll deletes files it no longer generates. Use a new or empty directory for
+`npm run build`, or reuse an earlier build with its `index.html` and
+`build-info.json` intact. Keep unrelated files outside the output directory.
+If a build stopped before writing those files, choose a fresh destination.
+
 With native dependencies installed, this subshell keeps output outside the
 checkout and stops at the first failure. Use the same sequence inside the Compose
 service if using its runtimes; container temporary output disappears on exit.

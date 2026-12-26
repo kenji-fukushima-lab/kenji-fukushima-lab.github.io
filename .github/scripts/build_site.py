@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import pathlib
 import subprocess
@@ -13,7 +14,29 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 
+def check_destination(destination: pathlib.Path) -> None:
+    # Jekyll removes files that are not part of the new site during cleanup.
+    if not destination.exists() or not any(destination.iterdir()):
+        return
+
+    marker = destination / "build-info.json"
+    if marker.is_file() and not marker.is_symlink() and (destination / "index.html").is_file():
+        try:
+            metadata = json.loads(marker.read_text(encoding="utf-8"))
+        except ValueError:
+            metadata = None
+        if (
+            isinstance(metadata, dict)
+            and metadata.get("environment") in ("development", "production")
+            and isinstance(metadata.get("version"), str)
+            and metadata["version"]
+        ):
+            return
+    raise ValueError(f"Refusing to clean non-empty directory {destination}. Choose an empty directory or a previous site build.")
+
+
 def build(destination: pathlib.Path) -> None:
+    check_destination(destination)
     subprocess.run(
         ["bundle", "exec", "jekyll", "build", "--destination", str(destination)],
         cwd=ROOT,
@@ -30,7 +53,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         build(args.destination.resolve())
-    except (OSError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
         print(error, file=sys.stderr)
         return 1
     return 0
