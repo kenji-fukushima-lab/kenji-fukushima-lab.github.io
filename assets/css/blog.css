@@ -116,20 +116,23 @@
 
 .blog-content .blog-controls-facets {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 0.45rem;
   margin-top: 0.55rem;
-  overflow-x: auto;
-  scrollbar-width: thin;
 }
 
 .blog-content .pub-facet-label {
   display: grid;
-  flex: 1 1 0;
-  min-width: 140px;
+  flex: 1 1 13rem;
+  min-width: 0;
   gap: 0.35rem;
+  margin-bottom: 0;
   font-size: 0.82rem;
   color: var(--global-text-color-light);
+}
+
+.blog-content .facet-select {
+  min-width: 0;
 }
 
 .blog-content .pub-select {

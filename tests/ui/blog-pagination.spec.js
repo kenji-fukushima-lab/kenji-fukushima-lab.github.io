@@ -45,6 +45,27 @@ test("keeps unchanged blog cards in place and still updates paging, empty result
   expect(await links()).toEqual(firstPage);
 });
 
+test("keeps the blog filters and article cards within narrow screens", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto("/ja/blog/");
+  const author = page.getByRole("combobox", { name: "投稿者" });
+  const year = page.getByRole("combobox", { name: "年", exact: true });
+  const facets = page.locator(".blog-controls-facets");
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 740 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    expect(await facets.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await expect(year).toBeInViewport({ ratio: 1 });
+    await expect(author).toBeInViewport({ ratio: 1 });
+  }
+  await author.selectOption({ index: 1 });
+  const selected = await author.locator("option:checked").textContent();
+  await expect(page.locator(".post-card:visible .post-meta").first()).toContainText(selected);
+  await page.getByRole("button", { name: "絞り込みを解除" }).click();
+  await expect(author).toHaveValue("");
+});
+
 test("shows the current Japanese blog page range while filtering and paging", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/ja/blog/");
