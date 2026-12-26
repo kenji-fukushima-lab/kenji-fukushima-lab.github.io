@@ -248,8 +248,10 @@ each sample, including LCP and resource budgets. Category scores are fractions
 from 0 to 1, LCP is in milliseconds, and resource budgets use transferred bytes and request counts.
 `error` assertions fail the command; `warn` assertions only print warnings.
 Reports are `lighthouse-results-ci/<path-slug>-<run>.json` (`home` for `/`),
-with server output in `http-server.log` in that directory. Each invocation
-deletes previous `lighthouse-results-ci/` and `.lighthouseci/` results.
+with server output in `http-server.log` in that directory. The runner replaces
+previous `lighthouse-results-ci/` and `.lighthouseci/` results only after its own
+server binds port 4000 and serves the production home page. If another process
+owns the port, the runner stops before sending any requests.
 CI uploads the original and additional samples for any run that retried,
 including successful retries. Reports from a failed run are also uploaded.
 

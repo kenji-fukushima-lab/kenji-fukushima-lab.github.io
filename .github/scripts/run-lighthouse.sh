@@ -4,26 +4,36 @@ set -euo pipefail
 repo_root=$(git rev-parse --show-toplevel)
 cd "$repo_root"
 
-rm -rf -- lighthouse-results-ci .lighthouseci
-mkdir -p lighthouse-results-ci
-
-server_log="lighthouse-results-ci/http-server.log"
-python3 -u .github/scripts/serve_site.py --port 4000 >"$server_log" 2>&1 &
+# A successful curl alone could be a response from another process on port 4000.
+mkdir -p tmp
+startup=$(mktemp -d tmp/lighthouse-start.XXXXXXXX)
+python3 -u .github/scripts/serve_site.py --port 4000 --ready-file "$startup/ready" >"$startup/http-server.log" 2>&1 &
 server_pid=$!
 cleanup() {
   kill "$server_pid" 2>/dev/null || true
   wait "$server_pid" 2>/dev/null || true
+  rm -rf -- "$startup"
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 for _attempt in $(seq 1 60); do
-  kill -0 "$server_pid" 2>/dev/null || { cat "$server_log" >&2; exit 1; }
-  if curl --fail --silent --output /dev/null http://127.0.0.1:4000/; then
+  if [ -f "$startup/ready" ] || ! kill -0 "$server_pid" 2>/dev/null; then
     break
   fi
   sleep 0.25
 done
+if [ ! -f "$startup/ready" ] || ! kill -0 "$server_pid" 2>/dev/null; then
+  cat "$startup/http-server.log" >&2
+  echo "Lighthouse server did not start on 127.0.0.1:4000" >&2
+  exit 1
+fi
 curl --fail --silent --output /dev/null http://127.0.0.1:4000/
+
+rm -rf -- lighthouse-results-ci .lighthouseci
+mkdir -p lighthouse-results-ci
+mv "$startup/http-server.log" lighthouse-results-ci/
 
 selected_paths=${LHCI_URL_PATHS:-$(node -e 'process.stdout.write(require("./.lighthouserc.cjs").ci.collect.url.map((url) => new URL(url).pathname).join(","))')}
 number_of_runs=${LHCI_NUMBER_OF_RUNS:-3}
@@ -40,6 +50,7 @@ collect() {
     --output=json \
     --output-path="$2" \
     --quiet
+  kill -0 "$server_pid" 2>/dev/null || { echo "Lighthouse server exited during collection" >&2; exit 1; }
 }
 
 IFS=',' read -r -a paths <<<"$selected_paths"
