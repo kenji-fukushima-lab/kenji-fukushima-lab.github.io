@@ -99,50 +99,33 @@
   line-height: 1.55;
 }
 
-.access-map-wrap {
-  margin-top: 0.62rem;
-  border-radius: 0.8rem;
-  overflow: hidden;
-  border: 1px solid var(--modern-border);
+.access-map-wrap [hidden] {
+  display: none;
+}
+
+.access-map-wrap .quick-link {
+  padding-inline: 0.55rem;
+}
+
+.access-map-wrap button {
+  background: var(--global-theme-color);
+  color: var(--global-bg-color);
+  border-color: var(--global-theme-color);
+  cursor: pointer;
+}
+
+#access-map-notice {
+  font-size: 0.88rem;
+  color: var(--modern-muted);
 }
 
 .access-map {
   display: block;
+  margin-top: 0.62rem;
   width: 100%;
   height: 340px;
-  border: 0;
-}
-
-.access-map-placeholder {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  padding: 1rem;
-  color: var(--global-text-color);
-  background: var(--modern-panel-strong);
-  cursor: pointer;
-}
-
-.access-map-placeholder:hover {
-  background: color-mix(in srgb, var(--global-bg-color) 80%, var(--global-theme-color));
-}
-
-.access-map-placeholder:focus-visible {
-  outline: 3px solid var(--global-theme-color);
-  outline-offset: -3px;
-}
-
-.access-map-placeholder-title {
-  color: var(--global-text-color);
-  font-size: 1.05rem;
-  font-weight: 700;
-}
-
-.access-map-fallback {
-  padding: 1rem;
-  text-align: center;
+  border: 1px solid var(--modern-border);
+  border-radius: 0.8rem;
 }
 
 .visit-steps {

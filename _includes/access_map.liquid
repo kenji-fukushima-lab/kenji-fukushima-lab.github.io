@@ -1,0 +1,36 @@
+{% if site.active_lang == 'ja' %}
+  {% assign map_src = 'https://www.google.com/maps?q=国立遺伝学研究所+静岡県三島市谷田1111&output=embed&hl=ja' %}
+  {% assign map_title = '国立遺伝学研究所の地図（Google マップ）' %}
+  {% assign map_load = '地図を表示' %}
+  {% assign map_hide = '地図を閉じる' %}
+  {% assign map_direct = 'Google マップを開く' %}
+  {% assign map_notice = '地図を開くまで Google マップには接続しません。' %}
+{% else %}
+  {% assign map_src = 'https://www.google.com/maps?q=National+Institute+of+Genetics+1111+Yata+Mishima+Shizuoka+411-8540+Japan&output=embed&hl=en&gl=US' %}
+  {% assign map_title = 'National Institute of Genetics on Google Maps' %}
+  {% assign map_load = 'Load interactive map' %}
+  {% assign map_hide = 'Hide map' %}
+  {% assign map_direct = 'Open Google Maps' %}
+  {% assign map_notice = 'Google Maps loads only when you choose to view the map.' %}
+{% endif %}
+<div class="access-map-wrap">
+  <div class="quick-links">
+    <a class="quick-link" href="https://maps.app.goo.gl/5GbRsZsXAX4KVE55A" data-analytics-event="map_open">{{ map_direct }}</a>
+    <button
+      class="quick-link"
+      type="button"
+      data-access-map
+      data-map-title="{{ map_title }}"
+      data-map-src="{{ map_src | escape }}"
+      data-map-hide="{{ map_hide }}"
+      aria-controls="access-map-panel"
+      aria-expanded="false"
+      aria-describedby="access-map-notice"
+      hidden
+    >
+      {{ map_load }}
+    </button>
+  </div>
+  <p id="access-map-notice">{{ map_notice }}</p>
+  <div id="access-map-panel" hidden></div>
+</div>

@@ -44,21 +44,7 @@ nav_order: 9
 
   <section class="modern-card">
     <h3>地図</h3>
-    <div class="access-map-wrap">
-      <button
-        class="access-map access-map-placeholder"
-        type="button"
-        data-access-map
-        data-map-title="Google Map"
-        data-map-src="https://www.google.com/maps?q=国立遺伝学研究所+静岡県三島市谷田1111&amp;output=embed"
-      >
-        <span class="access-map-placeholder-title">インタラクティブ地図を読み込む</span>
-        <span>このボタンを選択した後にのみ Google マップを読み込みます。</span>
-      </button>
-      <noscript>
-        <p class="access-map-fallback"><a href="https://maps.app.goo.gl/5GbRsZsXAX4KVE55A">Google マップを開く</a></p>
-      </noscript>
-    </div>
+    {% include access_map.liquid %}
   </section>
 
   <section class="modern-card">

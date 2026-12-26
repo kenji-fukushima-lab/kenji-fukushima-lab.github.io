@@ -45,21 +45,7 @@ nav_order: 9
 
   <section class="modern-card">
     <h3>Map</h3>
-    <div class="access-map-wrap">
-      <button
-        class="access-map access-map-placeholder"
-        type="button"
-        data-access-map
-        data-map-title="Google Map"
-        data-map-src="https://www.google.com/maps?q=National+Institute+of+Genetics+1111+Yata+Mishima+Shizuoka+411-8540+Japan&amp;output=embed&amp;hl=en&amp;gl=US"
-      >
-        <span class="access-map-placeholder-title">Load interactive map</span>
-        <span>Google Maps loads only after you select this button.</span>
-      </button>
-      <noscript>
-        <p class="access-map-fallback"><a href="https://maps.app.goo.gl/5GbRsZsXAX4KVE55A">Open Google Maps</a></p>
-      </noscript>
-    </div>
+    {% include access_map.liquid %}
   </section>
 
   <section class="modern-card">
