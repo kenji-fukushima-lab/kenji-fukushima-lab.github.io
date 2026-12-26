@@ -42,6 +42,10 @@ test("shows the current Japanese blog page range while filtering and paging", as
   await page.getByRole("button", { name: "ページ 2", exact: true }).click();
   await expect(count).toHaveText(/^表示中 21–40件 \/ 全\d+件$/);
   await expect(page.locator(".post-card:visible")).toHaveCount(20);
+  const firstTitle = page.locator(".post-card:visible .post-title").first();
+  await expect(firstTitle).toBeFocused();
+  await expect(firstTitle).toBeInViewport({ ratio: 1 });
+  expect((await firstTitle.boundingBox()).y).toBeGreaterThanOrEqual((await page.locator(".navbar").boundingBox()).height);
 
   await page.locator("#blogsearch").fill("ショウジョウバエ");
   await expect(count).toHaveText("表示中 1–1件 / 全1件");
@@ -49,4 +53,15 @@ test("shows the current Japanese blog page range while filtering and paging", as
   await expect(page.locator(".post-card:visible .post-title")).toContainText("キイロショウジョウバエ");
 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test.describe("blog without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("keeps older articles accessible without inactive filters", async ({ page }) => {
+    await page.goto("/ja/blog/");
+    await expect(page.locator(".post-card").nth(20).locator(".post-title")).toBeVisible();
+    await expect(page.locator(".post-card").last().locator(".post-title")).toBeVisible();
+    await expect(page.locator(".blog-controls")).toBeHidden();
+  });
 });

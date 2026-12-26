@@ -24,13 +24,6 @@ layout: default
           if (event.target.closest('a, button, input, textarea, select, summary, label')) return;
           openCard(card);
         });
-
-        card.addEventListener('keydown', (event) => {
-          if (event.target !== card) return;
-          if (event.key !== 'Enter' && event.key !== ' ') return;
-          event.preventDefault();
-          openCard(card);
-        });
       });
     };
 

@@ -257,6 +257,7 @@
     let lastOrderedPageEntries = null;
     let searchDebounceTimer = null;
     const render = (resetPage = false, preserveOrder = false) => {
+      window.clearTimeout(searchDebounceTimer);
       if (resetPage) currentPage = 1;
       const filters = getActiveFilters();
       const filtered = entries.filter((entry) => matchesFilters(entry, filters));
@@ -290,6 +291,7 @@
       const rangeStart = pageEntries.length > 0 ? (currentPage - 1) * PAGE_SIZE + 1 : 0;
       const rangeEnd = rangeStart > 0 ? rangeStart + pageEntries.length - 1 : 0;
       updateCountLabel(rangeStart, rangeEnd, sorted.length);
+      return pageEntries[0]?.card;
     };
 
     searchInput.addEventListener("input", () => {
@@ -306,7 +308,9 @@
       const nextPage = Number.parseInt(button.dataset.page ?? "0", 10);
       if (!Number.isFinite(nextPage) || nextPage < 1 || nextPage === currentPage) return;
       currentPage = nextPage;
-      render();
+      const firstCard = render();
+      firstCard?.querySelector(".post-title")?.focus({ preventScroll: true });
+      list.scrollIntoView({ block: "start" });
     });
 
     resetButton.addEventListener("click", () => {
@@ -317,8 +321,8 @@
       render(true);
     });
 
-    // The server output already contains the newest first page. Keeping those
-    // nodes in place prevents the LCP image from being repainted after JS loads.
+    // All posts are available without JS. Keep the newest cards in place
+    // so the LCP image is not repainted when pagination starts.
     render(true, true);
   });
 })();

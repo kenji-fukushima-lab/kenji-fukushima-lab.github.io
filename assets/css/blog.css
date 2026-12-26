@@ -201,6 +201,7 @@
 
 .blog-content .post-list {
   display: grid;
+  scroll-margin-top: 66px;
   gap: 0.72rem;
   margin: 0;
   padding: 0;
@@ -253,9 +254,19 @@
   color: var(--global-text-color);
 }
 
-.blog-content .post-list li.post-card:focus-visible {
+.blog-content .post-list li .post-title:focus-visible {
   outline: 2px solid var(--global-theme-color);
   outline-offset: 2px;
+}
+
+@media (scripting: none) {
+  .blog-content .blog-top-panels {
+    display: none;
+  }
+
+  .blog-content .post-list li {
+    cursor: auto;
+  }
 }
 
 .blog-content .post-list li .post-card-inner {

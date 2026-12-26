@@ -12,6 +12,7 @@
         spellcheck="false"
         autocomplete="off"
         class="search bibsearch-form-input"
+        aria-label="{% if is_ja %}キーワードで検索{% else %}Search posts{% endif %}"
         placeholder="{% if is_ja %}キーワードで検索{% else %}Search posts{% endif %}"
       >
       <select id="blog-sort" class="pub-select" aria-label="{% if is_ja %}並び替え{% else %}Sort posts{% endif %}">
@@ -44,7 +45,7 @@
       </label>
     </div>
     <div class="blog-controls-status">
-      <span id="blog-active-count"></span>
+      <span id="blog-active-count" role="status"></span>
     </div>
   </div>
 </div>
