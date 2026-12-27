@@ -27,6 +27,32 @@ class LinkSummaryTest(unittest.TestCase):
         result = MODULE.summarize(report, {}, 'today')
         self.assertEqual('http_error', next(iter(result.values()))['category'])
 
+    def test_counts_unique_urls_per_http_status_including_cached_failures(self):
+        missing = 'https://example.test/missing'
+        busy = 'https://example.test/busy'
+        cached = {'url': busy, 'status': {'code': 503, 'text': 'Error (cached)'}}
+        report = {'error_map': {
+            'a': [cached, {'url': missing, 'status': {'text': '404 Not Found'}}],
+            'b': [cached, {'url': busy, 'status': {'text': 'Server returned HTTP/2 503'}}],
+        }}
+        old = {busy: {'first_failed': 'earlier', 'statuses': ['old failure']}}
+        history = MODULE.summarize(report, old, 'today')
+        self.assertEqual(['503'], history[busy]['http_codes'])
+        self.assertEqual(['404'], history[missing]['http_codes'])
+        summary = MODULE.markdown(history)
+        self.assertIn('| 404 | 1 |', summary)
+        self.assertIn('| 503 | 1 |', summary)
+        self.assertIn(f'| <{busy}> | http_error | 503 | earlier | today |', summary)
+
+    def test_conflicting_codes_and_timeout_preserve_each_observation(self):
+        url = 'https://example.test/a'
+        report = {'error_map': {'a': [{'url': url, 'status': {'code': code}} for code in ('503', 404)]},
+                  'timeout_map': {'b': [{'url': url, 'status': {'text': 'Timeout'}}]}}
+        history = MODULE.summarize(report, {}, 'today')
+        self.assertEqual('timeout', history[url]['category'])
+        self.assertEqual(['404', '503'], history[url]['http_codes'])
+        self.assertIn('1 unique failing URL (timeout=1)', MODULE.markdown(history))
+
     def test_http_statuses_are_not_inferred_from_ports_paths_or_durations(self):
         for status, category in (
             ({'text': 'Connection refused at example.test:443'}, 'error'),

@@ -1,0 +1,13 @@
+# DOI redirects can reach the same publisher as a direct article link.
+# Space out requests to these hosts while other sites retain the global limit.
+[hosts."www.nature.com"]
+concurrency = 1
+request_interval = "2s"
+
+[hosts."link.springer.com"]
+concurrency = 1
+request_interval = "2s"
+
+[hosts."doi.org"]
+concurrency = 2
+request_interval = "500ms"

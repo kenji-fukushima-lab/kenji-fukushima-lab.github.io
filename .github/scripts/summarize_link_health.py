@@ -9,15 +9,16 @@ import re
 from urllib.parse import urlsplit
 
 
-def is_http_error(status):
+def http_error_code(status):
     code = status.get('code')
     if code is not None:
-        return re.fullmatch(r'[45][0-9]{2}', str(code)) is not None
+        return str(code) if re.fullmatch(r'[45][0-9]{2}', str(code)) else None
     # A port, path segment or elapsed time can also be a three-digit number.
-    return re.search(
-        r'(?:^\s*\[?|\b(?:HTTP(?:/[0-9.]+)?|status(?: code)?)[:\s]+)[45][0-9]{2}\b',
+    match = re.search(
+        r'(?:^\s*\[?|\b(?:HTTP(?:/[0-9.]+)?|status(?: code)?)[:\s]+)([45][0-9]{2})\b',
         status.get('text', ''), re.IGNORECASE,
-    ) is not None
+    )
+    return match[1] if match else None
 
 
 def summarize(report, previous, now):
@@ -26,18 +27,22 @@ def summarize(report, previous, now):
         for source, entries in report.get(key, {}).items():
             for entry in entries:
                 url = entry['url']
-                item = failures.setdefault(url, {'category': kind, 'sources': set(), 'statuses': set()})
+                item = failures.setdefault(url, {'category': kind, 'sources': set(), 'statuses': set(),
+                                                 'http_codes': set()})
                 if kind == 'timeout':
                     item['category'] = 'timeout'
                 item['sources'].add(source)
                 status = entry.get('status', {})
                 item['statuses'].add(status.get('text', 'Unknown error'))
-                if kind != 'timeout' and is_http_error(status):
+                code = http_error_code(status)
+                if kind != 'timeout' and code:
+                    item['http_codes'].add(code)
                     item['category'] = 'http_error'
     history = {}
     for url, item in sorted(failures.items()):
         old = previous.get(url, {})
         history[url] = {**item, 'sources': sorted(item['sources']), 'statuses': sorted(item['statuses']),
+                        'http_codes': sorted(item['http_codes']),
                         'first_failed': old.get('first_failed', now), 'last_failed': now}
     # Keep only currently failing URLs. An absent URL may be fixed, removed, or excluded;
     # do not claim that it returned HTTP 200 (lychee can omit success details).
@@ -65,13 +70,20 @@ def markdown(history):
     unit = 'URL' if len(history) == 1 else 'URLs'
     categories = ', '.join(f'{kind}={count}' for kind, count in sorted(counts.items()))
     lines = ['## External link diagnostics', '', f'{len(history)} unique failing {unit} ({categories})', '',
-             'Timeouts and cached errors do not establish that a page is missing.', '',
-             '| Domain | Unique URLs |', '| --- | ---: |']
+             'Timeouts and cached errors do not establish that a page is missing.', '']
+    codes = Counter(code for item in history.values() for code in item['http_codes'])
+    if codes:
+        lines += ['| HTTP status | Unique URLs |', '| --- | ---: |']
+        lines += [f'| {code} | {count} |' for code, count in sorted(codes.items())]
+        lines += ['', 'A URL counts once per observed HTTP status.', '']
+    lines += ['| Domain | Unique URLs |', '| --- | ---: |']
     lines += [f'| {table_url(host)} | {count} |' for host, count in sorted(domains.items())]
-    lines += ['', '| URL | Category | First observed failure (UTC) | Last observed failure (UTC) |', '| --- | --- | --- | --- |']
+    lines += ['', '| URL | Category | HTTP | First observed failure (UTC) | Last observed failure (UTC) |',
+              '| --- | --- | --- | --- | --- |']
     for url, item in history.items():
         safe = table_url(url)
-        lines.append(f"| <{safe}> | {item['category']} | {item['first_failed']} | {item['last_failed']} |")
+        statuses = ', '.join(item['http_codes']) or '—'
+        lines.append(f"| <{safe}> | {item['category']} | {statuses} | {item['first_failed']} | {item['last_failed']} |")
     return '\n'.join(lines) + '\n'
 
 
