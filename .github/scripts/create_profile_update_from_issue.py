@@ -511,7 +511,10 @@ def apply_updates(profile_path: pathlib.Path, updates: Dict[str, str]) -> List[s
 
 
 def extract_profile_photo_source(sections: Dict[str, str]) -> Tuple[str, str] | None:
-  raw_value = first_non_empty(sections, FIELD_TITLES["profile_photo"])
+  return extract_attached_image(first_non_empty(sections, FIELD_TITLES["profile_photo"]))
+
+
+def extract_attached_image(raw_value: str) -> Tuple[str, str] | None:
   if not raw_value:
     return None
 

@@ -33,6 +33,10 @@ chart:
   <span><sup>‡</sup> Equal contribution</span>
 </p>
 
+<p class="small text-right mt-3">
+  <a href="https://github.com/kenji-fukushima-lab/kenji-fukushima-lab.github.io/issues/new?template=5_publication.yml">Lab members · Add or correct a publication</a>
+</p>
+
 <div class="publications" data-analytics-context="publications">
 
 {% bibliography %}

@@ -1,0 +1,119 @@
+name: "📄 Publication / 論文の追加・修正"
+description: "論文・プレプリントの掲載を申請 / Add or correct a publication on the lab website"
+title: "[Publication] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ラボの現メンバー用です。公開済みの情報だけを入力してください。Issue と添付画像はすぐに公開されます。
+        For current lab members. Issues and attachments are public immediately. Submit one public work per issue.
+
+        追加時は DOI から Crossref の書誌情報を取得します。下の欄で著者の役割や掲載情報を補足できます。
+        On addition, Crossref supplies the citation. You can supplement or correct the metadata below.
+
+        福島（@kfuku52）が自動作成された PR を承認し、検査が通ると日英両ページに反映されます。申請の修正は Issue 本文を編集してください。
+        After Kenji approves the generated PR and checks pass, both pages update. Edit the issue body to revise a request.
+
+  - type: dropdown
+    id: action
+    attributes:
+      label: 論文の操作 / Publication action
+      options:
+        - 追加 / Add
+        - 修正 / Update
+    validations:
+      required: true
+
+  - type: input
+    id: identifier
+    attributes:
+      label: 論文の識別子 / DOI or existing key
+      description: |
+        DOI または doi.org の URL を入力してください。修正は掲載中の DOI または BibTeX キーを指定します。DOI がない新規論文は MANUAL と入力し、末尾の書誌情報を記入してください。
+        Use a DOI or doi.org URL. For corrections use the existing DOI or BibTeX key. For a new work without a DOI, enter MANUAL and supply the citation below.
+      placeholder: 10.1234/example.2026
+    validations:
+      required: true
+
+  - type: dropdown
+    id: article_type
+    attributes:
+      label: 論文種別 / Article type
+      description: 新規追加では種別を選んでください。 / Select a type for additions. Leave unchanged for corrections.
+      options:
+        - 変更なし / Keep current
+        - original
+        - preprint
+        - review
+        - opinion
+        - news & views
+        - primer
+        - species spotlight
+        - dispatch
+        - book chapter
+
+  - type: markdown
+    attributes:
+      value: |
+        **著者の指定**　筆頭著者を 1 とした掲載順の番号をカンマで区切って入力してください。最終著者は `last` とも書けます。
+        **Authors** — Use comma-separated positions in the published author list, starting at 1. You can use `last` for the final author.
+
+        修正時、空欄は現状維持です。役割・要旨・コード・画像を外す場合は `CLEAR` と入力してください。
+        On update, blank fields keep their values. Enter `CLEAR` to clear roles, summary, code or preview.
+
+  - type: input
+    id: highlight
+    attributes:
+      label: ラボ在籍時に貢献した著者 / Lab contributors
+      placeholder: 1, 3, last
+
+  - type: input
+    id: cofirst
+    attributes:
+      label: 共筆頭著者 / Co-first authors
+      placeholder: 1, 2
+
+  - type: input
+    id: corresponding
+    attributes:
+      label: 責任著者 / Corresponding authors
+      placeholder: last
+
+  - type: input
+    id: equal
+    attributes:
+      label: 同等貢献著者 / Equal contributions
+      description: 共筆頭とは別に ‡ を付ける場合に使います。 / Marks equal contributions with ‡ independently of co-first authorship.
+
+  - type: textarea
+    id: preview
+    attributes:
+      label: プレビュー画像 / Preview image
+      description: ラボメンバーが筆頭・責任著者の論文に、再配布可能な画像を1枚ドラッグ＆ドロップしてください。 / For lab-led papers, drag and drop one image cleared for public reuse.
+
+  - type: input
+    id: code
+    attributes:
+      label: 関連リポジトリ / GitHub repository
+      placeholder: owner/repo
+
+  - type: textarea
+    id: abstract
+    attributes:
+      label: 英語の要旨 / English summary
+      description: 公開可能な自作の要約を入力してください。 / Use your own summary that can be shared publicly.
+
+  - type: textarea
+    id: metadata
+    attributes:
+      label: 書誌情報の補足・訂正 / Citation overrides
+      description: |
+        必要な項目だけ改行区切りで指定します。手動登録には title、author、journal、year が必要です。著者は全員を掲載順に入力してください。
+        One field per line. Manual entries require title, author, journal and year. Supply the entire byline when replacing author.
+        Other fields — month (1–12), volume, number, pages, doi, pmid, url, preprint and html (PubMed Central URL).
+      placeholder: |
+        title: Title of the paper
+        author: Family, Given and Family, Given
+        journal: Journal name
+        year: 2026
+        preprint: https://doi.org/10.1234/example

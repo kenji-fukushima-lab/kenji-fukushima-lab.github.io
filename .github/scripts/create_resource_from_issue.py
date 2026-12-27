@@ -3,11 +3,11 @@
 
 import json
 from pathlib import Path
-import re
 import sys
 
 import create_profile_update_from_issue as profiles
 import fetch_repo_logos as logos
+from catalog_submission import member_fields, repository_name
 from fetch_repo_stats import REPOSITORY_LINE, fetch_repository, parse_repositories
 
 ACTION = "掲載操作 / Resource action"
@@ -20,13 +20,6 @@ LIST = Path("_data/repositories.yml")
 ABOUT = Path("_data/repo_about.yml")
 SOURCES = Path("_data/repository_logos.json")
 InputError = profiles.InputError
-
-
-def repository_name(value):
-    name = value.removeprefix("https://github.com/").removesuffix("/")
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}", name) or name.split("/")[1] in (".", ".."):
-        raise InputError("Use owner/repo or https://github.com/owner/repo.")
-    return name
 
 
 def public_repository(name):
@@ -56,14 +49,7 @@ def update_description(old, new, description):
 
 
 def generate(issue):
-    login = issue["user"]["login"].lower()
-    if not login or not any(
-        profiles.github_login(profiles.read_profile_data(path)) == login
-        for path in Path("_profiles/current_members").glob("*.md")
-    ):
-        raise InputError("Use the GitHub account listed on your current lab profile.")
-
-    fields = profiles.parse_sections(issue["body"])
+    fields = member_fields(issue)
     action = ACTIONS.get(fields.get(ACTION))
     if not action:
         raise InputError("Choose Add, Update or Remove.")

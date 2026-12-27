@@ -36,6 +36,10 @@ nav_order: 5
 
 {% include genome-viewers.liquid %}
 
+<p class="small text-right mt-3">
+  <a href="https://github.com/kenji-fukushima-lab/kenji-fukushima-lab.github.io/issues/new?template=6_genome_resource.yml">Lab members · Add or update a genome</a>
+</p>
+
 ## Internal Resources
 
 [kflab](https://github.com/kfuku52/kflab): This repository serves as the main platform for coordinating activities in the Kenji Fukushima Lab. It includes more than code: lab supply logistics, experimental-design discussions, and research-progress updates. New members should create a GitHub account and request an invitation from Kenji Fukushima.

@@ -1,0 +1,78 @@
+name: "🧬 Genome resource / ゲノムの追加・更新"
+description: "Resources のゲノム掲載を申請 / Add or update a genome listing on Resources"
+title: "[Genome] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ラボの現メンバー用です。公開済みのゲノムを1件ずつ申請してください。Issue はすぐに公開されます。
+        For current lab members. Submit one published assembly per issue. Issues are public immediately.
+
+        追加時は学名、Assembly ID、代表配列のアクセッションが必要です。更新時は空欄で現状維持、任意項目は `CLEAR` で解除できます。
+        Additions need a scientific name, assembly and representative sequence. On update, leave fields blank to keep them or enter `CLEAR` to reset optional fields.
+
+        福島（@kfuku52）が PR を承認し、検査が通ると日英両ページに反映されます。修正は Issue 本文を編集してください。
+        After Kenji approves the generated PR and checks pass, both pages update. Edit the issue body to revise a request.
+
+  - type: dropdown
+    id: action
+    attributes:
+      label: ゲノムの操作 / Genome action
+      options:
+        - 追加 / Add
+        - 更新 / Update
+    validations:
+      required: true
+
+  - type: input
+    id: assembly
+    attributes:
+      label: アセンブリ / Assembly ID
+      description: バージョン番号を含めてください。更新時は現在の掲載 ID を指定します。 / Include the version. For updates use the currently listed ID.
+      placeholder: GCA_001972305.1
+    validations:
+      required: true
+
+  - type: input
+    id: species
+    attributes:
+      label: 学名 / Scientific name
+      placeholder: Cephalotus follicularis
+
+  - type: input
+    id: sequence
+    attributes:
+      label: ビューア用の代表配列 / Representative sequence accession
+      description: バージョン付きの公開アクセッションを指定してください。配列そのものは不要です。 / Enter the public accession with its version. Do not paste sequence data.
+      placeholder: BDDD01000001.1
+
+  - type: input
+    id: bioproject
+    attributes:
+      label: BioProject
+      placeholder: PRJDB15739
+
+  - type: input
+    id: coge
+    attributes:
+      label: CoGe Genome ID
+      placeholder: "29002"
+
+  - type: input
+    id: publication
+    attributes:
+      label: 関連論文 / Publication DOI or URL
+      description: DOI または HTTPS の URL。CLEAR で引用表記も解除します。 / Enter a DOI or HTTPS URL. CLEAR removes the citation too.
+
+  - type: input
+    id: citation
+    attributes:
+      label: 引用表記 / Short citation
+      description: 関連論文を追加するときは併記してください。 / Include this when adding a publication link.
+      placeholder: Fukushima et al. (2017)
+
+  - type: input
+    id: new_assembly
+    attributes:
+      label: 更新後のアセンブリ / Replacement assembly ID
+      description: 既存の Assembly ID が変わる場合のみ、対応する代表配列とともに指定してください。 / Only when replacing an assembly. Supply the corresponding representative accession above.

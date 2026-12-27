@@ -5,6 +5,8 @@ const BOT = "github-actions[bot]";
 const FORMS = {
   "member-registration": "### 公開希望日 / Publication Date (YYYY-MM-DD, Asia/Tokyo)",
   resource: "### 掲載操作 / Resource action",
+  publication: "### 論文の操作 / Publication action",
+  genome: "### ゲノムの操作 / Genome action",
 };
 
 function form(issue) {
@@ -53,7 +55,7 @@ async function notifySubmitter({ github, context, error, url, title }) {
   const parameters = { ...context.repo, issue_number: issue.number };
   const label = kind === "resource" ? "resource-request" : kind;
   await labelSubmission(github, parameters, label);
-  if (title && ["New member registration", "[Resources]"].includes(issue.title?.trim())) {
+  if (title && ["New member registration", "[Resources]", "[Publication]", "[Genome]"].includes(issue.title?.trim())) {
     await github.rest.issues.update({ ...parameters, title });
   }
   const message = error
@@ -72,6 +74,20 @@ async function notifySubmitter({ github, context, error, url, title }) {
 }
 
 function allowedFiles(kind, number, files) {
+  const modified = (file, path) => file.filename === path && file.status === "modified" && !file.previous_filename;
+  if (kind === "genome") return files.length === 1 && modified(files[0], "_data/genomes.yml");
+  if (kind === "publication") {
+    const bib = files.find((file) => modified(file, "_bibliography/papers.bib"));
+    return (
+      !!bib &&
+      files.length <= 2 &&
+      files.every(
+        (file) =>
+          file === bib ||
+          (file.status === "added" && !file.previous_filename && file.filename === `assets/img/publication_preview/submission-${number}.webp`)
+      )
+    );
+  }
   if (kind === "resource") {
     const allowed = (file) =>
       /^_data\/(repositories\.yml|repo_about\.yml|repository_logos\.json)$/.test(file) ||
@@ -91,7 +107,7 @@ function allowedFiles(kind, number, files) {
 
 async function mergeSubmission({ github, context }) {
   const { pull_request: submitted, review, action, repository } = context.payload;
-  const branch = submitted?.head.ref.match(/^automation\/(member-registration|resource)-([1-9]\d*)$/);
+  const branch = submitted?.head.ref.match(/^automation\/(member-registration|resource|publication|genome)-([1-9]\d*)$/);
   if (
     context.eventName !== "pull_request_review" ||
     action !== "submitted" ||

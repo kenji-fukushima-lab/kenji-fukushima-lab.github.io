@@ -37,6 +37,10 @@ nav_order: 5
 
 {% include genome-viewers.liquid %}
 
+<p class="small text-right mt-3">
+  <a href="https://github.com/kenji-fukushima-lab/kenji-fukushima-lab.github.io/issues/new?template=6_genome_resource.yml">ラボメンバー用 · ゲノムの追加・更新を申請</a>
+</p>
+
 ## 内部リソース
 
 [kflab](https://github.com/kfuku52/kflab): 研究室のタスク管理のためのプライベートリポジトリです。ここでは、試薬管理から実験計画の議論、そして研究の進捗報告まで、メンバー間で様々な調整が行われます。新メンバーはGitHubアカウントを作成して、福島に招待を依頼してください。

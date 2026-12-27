@@ -30,6 +30,10 @@ chart:
   <span><sup>‡</sup> 同等の貢献</span>
 </p>
 
+<p class="small text-right mt-3">
+  <a href="https://github.com/kenji-fukushima-lab/kenji-fukushima-lab.github.io/issues/new?template=5_publication.yml">ラボメンバー用 · 論文の追加・修正を申請</a>
+</p>
+
 <div class="publications" data-analytics-context="publications">
 
 {% bibliography %}

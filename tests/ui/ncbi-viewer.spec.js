@@ -1,7 +1,11 @@
+const fs = require("node:fs");
+const path = require("node:path");
 const { test, expect } = require("@playwright/test");
 
 const scriptUrl = "https://www.ncbi.nlm.nih.gov/projects/sviewer/js/sviewer.js";
-const viewerIds = ["ncbi-sv-cephalotus", "ncbi-sv-nepenthes", "ncbi-sv-triphyophyllum", "ncbi-sv-ancistrocladus", "ncbi-sv-dionaea"];
+const genomes = fs.readFileSync(path.join(__dirname, "../../_data/genomes.yml"), "utf8");
+const viewerIds = Array.from(genomes.matchAll(/^- id: ([\w-]+)$/gm), ([, id]) => `ncbi-sv-${id}`);
+const firstSpecies = genomes.match(/^  species: (.+)$/m)[1];
 const mockViewer = `window.viewerLoads = []; window.SeqView = { App: class {
   static findAppByDivId() { return null; }
   constructor(id) { this.id = id; }
@@ -26,7 +30,7 @@ test("NCBI viewers retry failed downloads and share the loaded script at /ja/res
   await expect(viewer).toBeHidden();
   await expect(first).toBeEnabled();
   await expect(first).toBeFocused();
-  await expect(first).toHaveAccessibleName(/インタラクティブビューアを読み込む.*Cephalotus follicularis/);
+  await expect(first).toHaveAccessibleName(`インタラクティブビューアを読み込む ${firstSpecies}`);
   await first.press("Enter");
   await expect(page.locator(`[data-ncbi-load="${viewerIds[0]}"]`)).toHaveCount(0);
   await expect(page.locator("[data-ncbi-error]").first()).toBeHidden();
@@ -100,6 +104,9 @@ test.describe("resources without JavaScript", () => {
   for (const path of ["/resources/", "/ja/resources/"]) {
     test(`keeps direct links and hides inactive viewer buttons on ${path}`, async ({ page }) => {
       await page.goto(path);
+      await expect(
+        page.locator('a[href="https://github.com/kenji-fukushima-lab/kenji-fukushima-lab.github.io/issues/new?template=6_genome_resource.yml"]')
+      ).toBeVisible();
       await expect(page.locator("[data-ncbi-load]:visible")).toHaveCount(0);
       await expect(page.locator('.ncbi-genome-embed a[href*="/datasets/genome/"]:visible')).toHaveCount(viewerIds.length);
     });

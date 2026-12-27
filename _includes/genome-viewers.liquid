@@ -21,15 +21,15 @@
         {% endif %}
         {% if genome.publication_url %}
           /
-          <a href="{{ genome.publication_url }}" target="_blank" rel="noopener noreferrer">
-            Publication{% if japanese %}: {{ genome.publication_citation }}{% endif -%}
+          <a href="{{ genome.publication_url | escape }}" target="_blank" rel="noopener noreferrer">
+            Publication{% if japanese %}: {{ genome.publication_citation | escape }}{% endif -%}
           </a>
         {% endif %}
       {% endcapture %}
       {% if japanese %}
-        {{ genome.species }}: {{ genome.sequence }} （{{ genome_links | strip }}）
+        {{ genome.species | escape }}: {{ genome.sequence }} （{{ genome_links | strip }}）
       {% else %}
-        {{ genome.species }} ({{ genome_links | strip }})
+        {{ genome.species | escape }} ({{ genome_links | strip }})
       {% endif %}
     </h3>
     <div class="ncbi-genome-actions">

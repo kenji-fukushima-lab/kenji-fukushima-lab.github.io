@@ -122,7 +122,38 @@ private material. `_drafts` is not included in the normal production build.
 
 ## Publications and resource links
 
-Add publications to [\_bibliography/papers.bib](_bibliography/papers.bib), following
+Current members can [add or correct a publication](https://github.com/kenji-fukushima-lab/kenji-fukushima-lab.github.io/issues/new?template=5_publication.yml).
+Issue content, previews and PRs are public immediately. Use the GitHub account
+on your current profile and include only public material.
+
+- **Add** a paper by DOI and article type. Check the Crossref title, journal,
+  author order and date in the PR. Supply corrections in **Citation overrides**,
+  one field per line. If Crossref is unavailable or the work has no DOI, enter
+  `MANUAL` and supply `title`, `author`, `journal` and `year`, plus `doi` if available.
+  Each new key uses the issue number, for example `publication123`.
+- **Update** by existing DOI or BibTeX key. This keeps the key and every
+  unspecified field, including curated titles and author roles. To correct
+  a DOI, put the current identifier in the form and the new DOI in the overrides.
+  Updating does not reimport the record.
+- Identify lab contributors, co-first authors, corresponding authors and equal
+  contributions separately using positions such as `1, 3, last` in the final
+  author order. Check the resulting names. The workflow does not infer roles.
+- Optionally provide a short original English summary, a GitHub repository and
+  one reusable PNG, JPEG or WebP by drag and drop. The site uses a WebP copy
+  up to 960 px on its longest edge. Use `CLEAR` to reset optional fields.
+  Removing a preview reference leaves existing assets intact.
+
+For example, a manual entry in **Citation overrides** can use this format.
+
+```text
+title: Title of the paper
+author: Family, Given and Surname, First
+journal: Journal name
+year: 2026
+month: 10
+```
+
+For direct edits, add publications to [\_bibliography/papers.bib](_bibliography/papers.bib), following
 nearby entries. The configured ordering is newest first. The active rendering
 and supported buttons are defined in [\_layouts/bib.liquid](_layouts/bib.liquid).
 
@@ -173,6 +204,19 @@ See [automatic updates](docs/WORKFLOWS.md#repository-logos) for timing and fallb
 Trusted production builds refresh the statistics rendered by both Resources
 pages. Local builds use the checked-in snapshot. Cards display a dash when a
 statistic is missing.
+
+## Genome listings on Resources
+
+Use the [genome request form](https://github.com/kenji-fukushima-lab/kenji-fukushima-lab.github.io/issues/new?template=6_genome_resource.yml)
+to add or update a published assembly. Give its versioned GCA or GCF accession,
+scientific name and a versioned representative sequence accession. BioProject
+and CoGe IDs are optional. Pair a publication DOI or HTTPS link with a short
+citation. The form checks identifier syntax and duplicates. Confirm the accession
+belongs to the assembly using the NCBI link in the PR before approval.
+
+To update, begin with the current assembly ID. Blank fields keep their values
+and `CLEAR` removes optional fields. Replacing an assembly requires its new ID
+and representative accession. Existing viewer IDs remain stable.
 
 Genome assemblies and the representative sequences shown on both language
 versions of Resources are listed in [\_data/genomes.yml](_data/genomes.yml).

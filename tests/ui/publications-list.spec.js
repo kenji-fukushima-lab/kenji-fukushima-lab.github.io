@@ -1,4 +1,9 @@
+const fs = require("node:fs");
 const { test, expect } = require("@playwright/test");
+
+// The issue form can correct author roles on any existing paper.
+const bibliography = fs.readFileSync(require.resolve("../../_bibliography/papers.bib"), "utf8");
+const equalContributions = bibliography.split(/^@\w+\{/m).filter((entry) => /^\s*equal_contribution_authors\s*=\s*\{[^}]+\}/m.test(entry));
 
 for (const path of ["/publications/", "/ja/publications/"]) {
   test(`mobile publication filters fit their panel and use local labels at ${path}`, async ({ page }) => {
@@ -48,12 +53,28 @@ for (const path of ["/publications/", "/ja/publications/"]) {
 
   test(`marks equal contributions without changing author roles at ${path}`, async ({ page }) => {
     await page.goto(path);
-    const entry = page.locator('.publication-entry[data-key="albertSarracenia2025"]');
-    await expect(entry.locator(".author")).toContainText("Jonathan Kirshner‡");
-    await expect(entry.locator(".author")).toContainText("Christopher Page‡");
-    await expect(entry.locator(".author sup")).toHaveText(["*", "‡", "‡"]);
-    await expect(entry).toHaveAttribute("data-co-first", "");
-    await expect(entry).not.toContainText("Jonathan Kirshner and Christopher Page contributed equally.");
+    let expectedMarkers = 0;
+    for (const record of equalContributions) {
+      const key = record.split(",", 1)[0];
+      const field = (name) => (record.match(new RegExp(`^\\s*${name}\\s*=\\s*\\{([^}]*)\\}`, "m"))?.[1] || "").split(" and ").filter(Boolean);
+      const entry = page.locator(`.publication-entry[data-key="${key}"]`);
+      const equal = field("equal_contribution_authors");
+      const first = field("cofirst_authors");
+      const corresponding = field("corresponding_authors");
+      const markers = [];
+      for (const name of field("author")) {
+        const symbols = (first.includes(name) ? "†" : "") + (equal.includes(name) ? "‡" : "") + (corresponding.includes(name) ? "*" : "");
+        if (symbols) markers.push(symbols);
+        if (equal.includes(name)) {
+          expectedMarkers++;
+          await expect(entry.locator(".author")).toContainText(name.split(", ").reverse().join(" ") + symbols);
+        }
+      }
+      await expect(entry.locator(".author sup")).toHaveText(markers);
+      if (!first.length) await expect(entry).toHaveAttribute("data-co-first", "");
+      await expect(entry.locator(".author")).not.toContainText("contributed equally.");
+    }
+    await expect(page.locator(".publication-entry .author sup").filter({ hasText: "‡" })).toHaveCount(expectedMarkers);
     await expect(page.locator(".publication-author-legend")).toContainText(path.startsWith("/ja/") ? "同等の貢献" : "Equal contribution");
   });
 
@@ -240,6 +261,9 @@ for (const path of ["/publications/", "/ja/publications/"]) {
     const publicationCount = await publications.count();
     await expect(page.locator("#pub-active-count")).toHaveText(new RegExp(`${publicationCount} / ${publicationCount}$`));
     await expect(page.locator(".publications-pagination")).toHaveCount(0);
+    await expect(
+      page.locator('a[href="https://github.com/kenji-fukushima-lab/kenji-fukushima-lab.github.io/issues/new?template=5_publication.yml"]')
+    ).toBeVisible();
     await expect(page.locator(".publication-author-legend")).toContainText(path.startsWith("/ja/") ? "ラボメンバー" : "Lab member");
     const author = page.locator(".publication-entry .author .lab-member-author").first();
     await expect(author).toBeVisible();
@@ -253,7 +277,10 @@ test.describe("publications without JavaScript", () => {
 
   test("shows abstracts and links without inactive controls", async ({ page }) => {
     await page.goto("/ja/publications/");
-    const entry = page.locator(".publication-entry").first();
+    const entry = page
+      .locator(".publication-entry")
+      .filter({ has: page.locator("div.abstract") })
+      .first();
     await expect(entry.locator("div.abstract")).toBeVisible();
     await expect(entry.locator("button.abstract")).toBeHidden();
     await expect(entry.locator(".links a[href]").first()).toBeVisible();

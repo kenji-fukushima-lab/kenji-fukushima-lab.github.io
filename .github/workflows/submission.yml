@@ -1,4 +1,4 @@
-name: Prepare member and Resources requests
+name: Prepare member, publication and Resources requests
 
 on:
   issues:
@@ -12,7 +12,9 @@ jobs:
     if: >-
       github.event.issue.state == 'open' &&
       (contains(github.event.issue.body || '', '### 公開希望日 / Publication Date (YYYY-MM-DD, Asia/Tokyo)') ||
-       contains(github.event.issue.body || '', '### 掲載操作 / Resource action'))
+       contains(github.event.issue.body || '', '### 掲載操作 / Resource action') ||
+       contains(github.event.issue.body || '', '### 論文の操作 / Publication action') ||
+       contains(github.event.issue.body || '', '### ゲノムの操作 / Genome action'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
@@ -46,7 +48,7 @@ jobs:
         with:
           python-version-file: .python-version
 
-      - name: Install image dependency
+      - name: Install submission dependencies
         if: steps.form.outputs.kind != ''
         run: python -m pip install --disable-pip-version-check -r requirements-test.txt
 
@@ -61,6 +63,8 @@ jobs:
           case "$KIND" in
             member-registration) python .github/scripts/create_member_registration_from_issue.py ;;
             resource) python .github/scripts/create_resource_from_issue.py ;;
+            publication) python .github/scripts/create_publication_from_issue.py ;;
+            genome) python .github/scripts/create_genome_from_issue.py ;;
             *) exit 1 ;;
           esac
 
@@ -76,23 +80,25 @@ jobs:
             core.setFailed('No PR was written.');
 
       - name: Setup Node.js
-        if: steps.generate.outcome == 'success'
+        if: steps.generate.outcome == 'success' && steps.form.outputs.kind != 'publication'
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
           node-version-file: .node-version
           cache: npm
 
       - name: Format the proposed change
-        if: steps.generate.outcome == 'success'
+        if: steps.generate.outcome == 'success' && steps.form.outputs.kind != 'publication'
         env:
+          KIND: ${{ steps.form.outputs.kind }}
           PROFILE: ${{ steps.generate.outputs.generated_profile }}
         run: |
           npm ci
-          if [ -n "$PROFILE" ]; then
-            npx prettier "$PROFILE" --write
-          else
-            npx prettier _data/repositories.yml _data/repo_about.yml _data/repository_logos.json --write
-          fi
+          case "$KIND" in
+            member-registration) npx prettier "$PROFILE" --write ;;
+            genome) npx prettier _data/genomes.yml --write ;;
+            resource) npx prettier _data/repositories.yml _data/repo_about.yml _data/repository_logos.json --write ;;
+            *) exit 1 ;;
+          esac
 
       - name: Recheck the submitted snapshot
         if: steps.generate.outcome == 'success'

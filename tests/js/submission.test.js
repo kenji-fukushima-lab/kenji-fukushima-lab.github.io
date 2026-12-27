@@ -3,8 +3,12 @@ const test = require("node:test");
 const { form, marker, currentSubmission, notifySubmitter, mergeSubmission } = require("../../.github/scripts/submission.cjs");
 
 function fixture(kind = "resource") {
-  const member = kind === "member-registration";
-  const heading = member ? "公開希望日 / Publication Date (YYYY-MM-DD, Asia/Tokyo)" : "掲載操作 / Resource action";
+  const heading = {
+    "member-registration": "公開希望日 / Publication Date (YYYY-MM-DD, Asia/Tokyo)",
+    resource: "掲載操作 / Resource action",
+    publication: "論文の操作 / Publication action",
+    genome: "ゲノムの操作 / Genome action",
+  }[kind];
   const issue = { number: 23, state: "open", user: { login: "member" }, body: `### ${heading}\r\n\r\nvalue` };
   const repository = { full_name: "lab/site", default_branch: "main" };
   const pr = {
@@ -28,15 +32,21 @@ function fixture(kind = "resource") {
     eventName: "pull_request_review",
     payload: { action: "submitted", repository, pull_request: structuredClone(pr), review: structuredClone(review) },
   };
-  const files = member
-    ? [
-        { filename: "_profiles/current_members/member.md", status: "added" },
-        { filename: "assets/img/people/member-registration-23-member.jpg", status: "added" },
-      ]
-    : [
-        { filename: "_data/repositories.yml", status: "modified" },
-        { filename: "assets/repository-logos/lab/tool.webp", status: "removed" },
-      ];
+  const files = {
+    "member-registration": [
+      { filename: "_profiles/current_members/member.md", status: "added" },
+      { filename: "assets/img/people/member-registration-23-member.jpg", status: "added" },
+    ],
+    resource: [
+      { filename: "_data/repositories.yml", status: "modified" },
+      { filename: "assets/repository-logos/lab/tool.webp", status: "removed" },
+    ],
+    publication: [
+      { filename: "_bibliography/papers.bib", status: "modified" },
+      { filename: "assets/img/publication_preview/submission-23.webp", status: "added" },
+    ],
+    genome: [{ filename: "_data/genomes.yml", status: "modified" }],
+  }[kind];
   const state = { issue, pr, files, reviews: [{ ...review, state: "APPROVED" }], comments: [], writes: [] };
   const write = (op, result) => async (params) => {
     state.writes.push([op, params]);
@@ -73,7 +83,7 @@ function issueEvent(kind) {
   return data;
 }
 
-for (const kind of ["resource", "member-registration"]) {
+for (const kind of ["resource", "member-registration", "publication", "genome"]) {
   test(`${kind} issue creates or updates one status and requires a current open snapshot`, async () => {
     const data = issueEvent(kind);
     const { state, context } = data;
@@ -182,4 +192,31 @@ test("simultaneous submissions can create the same label and title only the defa
     data.state.writes.map(([op]) => op),
     ["label", "title", "create"]
   );
+});
+
+test("publication and genome reviews cannot authorize other data, deletions, renames or unrelated images", async () => {
+  for (const [kind, change] of [
+    ["publication", (files) => files.shift()],
+    ["publication", (files) => (files[1].filename = "assets/img/publication_preview/submission-24.webp")],
+    ["publication", (files) => (files[1].status = "modified")],
+    ["publication", (files) => (files[0].status = "removed")],
+    ["genome", (files) => (files[0].previous_filename = "_config.yml")],
+    ["genome", (files) => (files[0].filename = "_bibliography/papers.bib")],
+    ["genome", (files) => files.push({ filename: "_config.yml", status: "modified" })],
+  ]) {
+    const data = fixture(kind);
+    change(data.state.files);
+    assert.equal(await mergeSubmission(data), false);
+    assert.deepEqual(data.state.writes, []);
+  }
+  const noImage = fixture("publication");
+  noImage.state.files.pop();
+  assert.equal(await mergeSubmission(noImage), true);
+});
+
+test("ambiguous forms cannot enter the submission workflow", async () => {
+  const data = issueEvent("genome");
+  data.context.payload.issue.body += "\n### 論文の操作 / Publication action\n追加 / Add";
+  assert.equal(await currentSubmission(data), false);
+  assert.deepEqual(data.state.writes, []);
 });
