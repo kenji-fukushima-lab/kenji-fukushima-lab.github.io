@@ -1,0 +1,139 @@
+name: Prepare member and Resources requests
+
+on:
+  issues:
+    types: [opened, edited, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    if: >-
+      github.event.issue.state == 'open' &&
+      (contains(github.event.issue.body || '', '### 公開希望日 / Publication Date (YYYY-MM-DD, Asia/Tokyo)') ||
+       contains(github.event.issue.body || '', '### 掲載操作 / Resource action'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: submission-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      - name: Checkout trusted default-branch code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: Identify the current form
+        id: form
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        with:
+          script: |
+            const { currentSubmission, form, marker } = require('./.github/scripts/submission.cjs');
+            if (await currentSubmission({ github, context })) {
+              core.setOutput('kind', form(context.payload.issue));
+              core.setOutput('marker', marker(context.payload.issue));
+            }
+
+      - name: Setup Python
+        if: steps.form.outputs.kind != ''
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+        with:
+          python-version-file: .python-version
+
+      - name: Install image dependency
+        if: steps.form.outputs.kind != ''
+        run: python -m pip install --disable-pip-version-check -r requirements-test.txt
+
+      - name: Generate the proposed change
+        if: steps.form.outputs.kind != ''
+        id: generate
+        continue-on-error: true
+        env:
+          KIND: ${{ steps.form.outputs.kind }}
+          MAX_IMAGE_BYTES: "900000"
+        run: |
+          case "$KIND" in
+            member-registration) python .github/scripts/create_member_registration_from_issue.py ;;
+            resource) python .github/scripts/create_resource_from_issue.py ;;
+            *) exit 1 ;;
+          esac
+
+      - name: Explain invalid input
+        if: steps.generate.outcome == 'failure'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        env:
+          INPUT_ERROR: ${{ steps.generate.outputs.error_message }}
+        with:
+          script: |
+            const { notifySubmitter } = require('./.github/scripts/submission.cjs');
+            await notifySubmitter({ github, context, error: process.env.INPUT_ERROR || 'Generation failed. Check the workflow logs.' });
+            core.setFailed('No PR was written.');
+
+      - name: Setup Node.js
+        if: steps.generate.outcome == 'success'
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - name: Format the proposed change
+        if: steps.generate.outcome == 'success'
+        env:
+          PROFILE: ${{ steps.generate.outputs.generated_profile }}
+        run: |
+          npm ci
+          if [ -n "$PROFILE" ]; then
+            npx prettier "$PROFILE" --write
+          else
+            npx prettier _data/repositories.yml _data/repo_about.yml _data/repository_logos.json --write
+          fi
+
+      - name: Recheck the submitted snapshot
+        if: steps.generate.outcome == 'success'
+        id: current
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        with:
+          script: |
+            const { currentSubmission } = require('./.github/scripts/submission.cjs');
+            core.setOutput('valid', await currentSubmission({ github, context }));
+
+      - name: Create or update the submission PR
+        if: steps.current.outputs.valid == 'true'
+        id: cpr
+        uses: peter-evans/create-pull-request@c5a7806660adbe173f04e3e038b0ccdcd758773c # v6
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          commit-message: ${{ steps.generate.outputs.pr_title }}
+          title: ${{ steps.generate.outputs.pr_title }}
+          body: |
+            ${{ steps.form.outputs.marker }}
+
+            ${{ steps.generate.outputs.pr_body }}
+
+            Submitted by @${{ github.event.issue.user.login }}. Edit the source issue to revise this PR.
+            **@kfuku52** — choose **Review changes → Approve** to run the checks and merge automatically.
+
+            Closes #${{ github.event.issue.number }}
+          branch: automation/${{ steps.form.outputs.kind }}-${{ github.event.issue.number }}
+          base: ${{ github.event.repository.default_branch }}
+          add-paths: ${{ steps.generate.outputs.add_paths }}
+          delete-branch: true
+          assignees: kfuku52
+          reviewers: kfuku52
+
+      - name: Link the PR from the issue
+        if: steps.cpr.outputs.pull-request-url != ''
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        env:
+          PR_URL: ${{ steps.cpr.outputs.pull-request-url }}
+          TITLE: ${{ steps.generate.outputs.pr_title }}
+        with:
+          script: |
+            const { notifySubmitter } = require('./.github/scripts/submission.cjs');
+            await notifySubmitter({ github, context, url: process.env.PR_URL, title: process.env.TITLE });

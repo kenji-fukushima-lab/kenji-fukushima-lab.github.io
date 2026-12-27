@@ -4,9 +4,12 @@ const { test, expect } = require("@playwright/test");
 
 const PAPER_GRAPH = "#paper-network-graph";
 const COAUTHOR_GRAPH = "#coauthor-network-graph";
-const siteDirectory = process.env.SITE_DIRECTORY || path.join(__dirname, "../../_site");
-const productionResourcesHtml = fs.readFileSync(path.join(siteDirectory, "resources/index.html"), "utf8");
-const REPOSITORIES = [...productionResourcesHtml.matchAll(/data-repo-repository="([^"]+)"/g)].map(([, repository]) => repository);
+const REPOSITORIES = [
+  ...fs.readFileSync(path.join(__dirname, "../../_data/repositories.yml"), "utf8").matchAll(/^\s*-\s+["']?([\w.-]+\/[\w.-]+)/gm),
+].map(([, name]) => name);
+const logoSources = require("../../_data/repository_logos.json");
+const stats = require("../../_data/repo_stats.json").repositories;
+const requestUrl = "https://github.com/kenji-fukushima-lab/kenji-fukushima-lab.github.io/issues/new?template=4_resource_request.yml";
 
 function scaleFromTransform(transform) {
   if (!transform) {
@@ -101,14 +104,13 @@ test.describe("resources and research page smoke tests", () => {
   for (const pathname of ["/resources/", "/ja/resources/"]) {
     test(`shows local repository logos and keeps a fallback at ${pathname}`, async ({ page }) => {
       await page.goto(pathname, { waitUntil: "domcontentloaded" });
-      for (const repo of ["aioi", "mintx", "csubst"]) {
-        await expect(page.locator(`[data-repo-repository="kfuku52/${repo}"] .repo-logo`)).toHaveCount(1);
+      await expect(page.locator(`a[href="${requestUrl}"]`)).toBeVisible();
+      for (const repo of REPOSITORIES) {
+        const title = page.locator(`[data-repo-repository="${repo}"] .repo-compact-title`);
+        await expect(title.locator(logoSources[repo] ? "img.repo-logo" : "svg")).toBeVisible();
       }
-      await expect(page.locator('[data-repo-repository="kfuku52/kfl1ou"]')).toHaveCount(0);
-      await expect(page.locator('[data-repo-repository="mkrg01/permucn"] .repo-compact-title svg')).toBeVisible();
-      const branded = page.locator('[data-repo-repository^="kfuku52/"]');
-      const logos = branded.locator(".repo-compact-title img.repo-logo");
-      await expect(logos).toHaveCount(await branded.count());
+      const logos = page.locator(".repo-compact-title img.repo-logo");
+      await expect(logos).toHaveCount(Object.keys(logoSources).length);
       await logos.evaluateAll((images) =>
         Promise.all(
           images.map((image) => {
@@ -140,10 +142,10 @@ test.describe("resources and research page smoke tests", () => {
       });
       await page.goto(pathname);
       // The checked-in statistics snapshot may predate newly listed repositories.
-      const knownRepo = page.locator('[data-repo-repository="kfuku52/csubst"]');
+      const name = REPOSITORIES.find((repo) => stats[repo]?.pushed_at && stats[repo]?.description);
+      const knownRepo = page.locator(`[data-repo-repository="${name}"]`);
 
       const japanese = pathname.startsWith("/ja/");
-      const name = await knownRepo.getAttribute("data-repo-repository");
       await expect(knownRepo.locator(".repo-compact-title")).toHaveAccessibleName(japanese ? `GitHubで${name}を開く` : `Open ${name} on GitHub`);
       await expect(knownRepo.locator(".repo-compact-stat-label")).toHaveText(
         japanese ? ["スター", "フォーク", "最終プッシュ"] : ["Stars", "Forks", "Last push"]
@@ -151,10 +153,7 @@ test.describe("resources and research page smoke tests", () => {
       await expect(knownRepo.locator(".repo-compact-about")).not.toBeEmpty();
       await expect(knownRepo.locator(".repo-compact-stat-stars .repo-compact-stat-value")).toHaveText(/^\d+$/);
       await expect(knownRepo.locator(".repo-compact-stat-commits .repo-compact-stat-value")).toHaveText(/^\d{4}-\d{2}-\d{2}$/);
-      await expect(page.locator('[data-repo-repository="kfuku52/csubst"] a[data-analytics-label="repository_commits"]')).toHaveAttribute(
-        "href",
-        "https://github.com/kfuku52/csubst/commits"
-      );
+      await expect(knownRepo.locator('a[data-analytics-label="repository_commits"]')).toHaveAttribute("href", `https://github.com/${name}/commits`);
       expect(requests).toEqual([]);
     });
   }

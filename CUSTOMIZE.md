@@ -65,8 +65,7 @@ changes a visible page.
 
 For a new member, use the
 [registration form](https://github.com/kenji-fukushima-lab/kenji-fukushima-lab.github.io/issues/new?template=3_member_registration.yml).
-It supports a publication date in Japan time and creates a PR only after Kenji
-approves the issue with `/approve-member`. See the
+It creates a PR for Kenji to approve and supports a publication date in Japan time. See the
 [registration guide](docs/member-registration.md) for approval and scheduling.
 
 For an existing member, use the
@@ -143,6 +142,20 @@ and supported buttons are defined in [\_layouts/bib.liquid](_layouts/bib.liquid)
   independently of the author roles used by filters and the coauthor network.
 - Validate bibliography structure with `npm run checks:push`. The independent
   Link health workflow additionally checks external bibliography URLs.
+
+## GitHub repositories on Resources
+
+Current lab members can [request an addition, update or removal](https://github.com/kenji-fukushima-lab/kenji-fukushima-lab.github.io/issues/new?template=4_resource_request.yml)
+using the GitHub account on their profile. Give the current `owner/repo` for changes
+and removals. For a rename or ownership transfer, also give the new name.
+Removal only unlists the project and deletes the site's overrides and local logo.
+
+The English description and default-branch PNG path are optional. On addition,
+blank fields use GitHub's About text and the standard repository icon. On update,
+blank fields keep existing values. Enter `CLEAR` in either field to reset it.
+The form checks the image, builds an offline copy, and creates a
+[PR for Kenji's approval](docs/WORKFLOWS.md#submission-workflows).
+Replacing the same PNG later requires no new request.
 
 Repository selection is in [\_data/repositories.yml](_data/repositories.yml), with
 lab-specific descriptions in [\_data/repo_about.yml](_data/repo_about.yml).

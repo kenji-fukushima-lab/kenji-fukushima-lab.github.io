@@ -20,9 +20,9 @@ Drag and drop one approximately square photo into the registration form's profil
 
 ## Approval procedure
 
-After you submit the issue form, Kenji (GitHub: `kfuku52`) approves the issue by commenting `/approve-member`, and a registration pull request (PR) is created. Before approval, no registration PR is created and your profile is not listed on the website.
+Submitting the issue automatically creates a registration pull request (PR). Once Kenji (`kfuku52` on GitHub) approves the PR and the site checks pass, it merges automatically. To make changes, edit the issue body. The updated PR needs fresh approval.
 
-After the PR is reviewed and merged, your profile will appear on the [members page]({{ '/people/' | relative_url }}) in the first successful build on or after the requested date. The daily build normally starts at 08:30 Japan time and may run later. If the date has already passed when the PR is approved and merged, the next successful build will publish the profile. Revised issue content requires a new approval comment from Kenji.
+After the merge, your profile will appear on the [members page]({{ '/people/' | relative_url }}) in the first successful build on or after your requested date. The daily build is scheduled for 00:00 Japan time and may start later.
 
 ## NIG email address
 

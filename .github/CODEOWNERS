@@ -1,3 +1,10 @@
 # Blog publishing ownership
 /_posts/** @kfuku52
 /assets/img/posts/** @kfuku52
+
+# The same approval satisfies branch protection and the submission workflow.
+/_profiles/current_members/*.md @kfuku52
+/_data/repositories.yml @kfuku52
+/_data/repo_about.yml @kfuku52
+/_data/repository_logos.json @kfuku52
+/assets/repository-logos/ @kfuku52

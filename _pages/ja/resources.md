@@ -22,7 +22,9 @@ nav_order: 5
     {% include repository/repo.liquid repository=repo %}
   {% endfor %}
 </div>
-<div style="margin-top: 18px;"></div>
+<p class="small text-right mt-3">
+  <a href="https://github.com/kenji-fukushima-lab/kenji-fukushima-lab.github.io/issues/new?template=4_resource_request.yml">ラボメンバー用 · 掲載の追加・変更・削除を申請</a>
+</p>
 {% endif %}
 
 ## 学名クイズ

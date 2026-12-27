@@ -21,7 +21,7 @@ SPEC.loader.exec_module(MODULE)
 class MemberRegistrationTests(unittest.TestCase):
     def submission(self):
         return {
-            "action": "created",
+            "action": "opened",
             "issue": {
                 "number": 23,
                 "state": "open",
@@ -42,15 +42,9 @@ class MemberRegistrationTests(unittest.TestCase):
                     """
                 ),
             },
-            "comment": {
-                "id": 45,
-                "html_url": "https://github.com/example/repo/issues/23#issuecomment-45",
-                "body": "/approve-member",
-                "user": {"login": "kfuku52"},
-            },
         }
 
-    def run_submission(self, root, event, event_name="issue_comment"):
+    def run_submission(self, root, event, event_name="issues"):
         profiles_root = root / "_profiles"
         template = profiles_root / "template/template.md"
         template.parent.mkdir(parents=True, exist_ok=True)
@@ -67,31 +61,22 @@ class MemberRegistrationTests(unittest.TestCase):
             result = MODULE.main()
         return result, output.read_text()
 
-    def test_only_new_kenji_approval_of_open_issue_can_generate_a_profile(self):
-        for variant in ["outsider", "missing_comment", "edited", "closed", "pull_request", "extra_command", "issues_event"]:
+    def test_only_open_form_events_can_generate_a_candidate(self):
+        for variant in ["closed", "pull_request", "deleted", "comment"]:
             with self.subTest(variant=variant), tempfile.TemporaryDirectory() as directory:
                 event = self.submission()
-                event_name = "issue_comment"
-                if variant == "outsider":
-                    event["comment"]["user"]["login"] = "new-member"
-                elif variant == "missing_comment":
-                    del event["comment"]
-                elif variant == "edited":
-                    event["action"] = "edited"
-                elif variant == "closed":
+                if variant == "closed":
                     event["issue"]["state"] = "closed"
                 elif variant == "pull_request":
                     event["issue"]["pull_request"] = {}
-                elif variant == "extra_command":
-                    event["comment"]["body"] += " please"
-                else:
-                    event_name = "issues"
+                elif variant == "deleted":
+                    event["action"] = "deleted"
                 root = pathlib.Path(directory)
                 with self.assertRaises(MODULE.profiles.InputError):
-                    self.run_submission(root, event, event_name)
+                    self.run_submission(root, event, "issue_comment" if variant == "comment" else "issues")
                 self.assertFalse((root / "_profiles/current_members").exists())
 
-    def test_valid_approved_registration_uses_shared_schema_and_records_date_and_approval(self):
+    def test_registration_proposes_fixed_approver_without_claiming_a_comment(self):
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)
             event = self.submission()
@@ -107,10 +92,10 @@ class MemberRegistrationTests(unittest.TestCase):
             self.assertEqual(data["publish_on"], "2026-10-08")
             self.assertEqual(data["registration_approved_by"], "kfuku52")
             self.assertEqual(data["registration_issue"], "23")
-            self.assertEqual(data["registration_approval_comment"], "45")
-            self.assertIn("#issuecomment-45", output)
+            self.assertNotIn("registration_approval_comment", data)
+            self.assertNotIn("#issuecomment-", output)
             self.assertIn("2026-10-08 (Asia/Tokyo)", output)
-            self.assertIn("automation/member-registration-23", output)
+            self.assertIn("Register member new-member", output)
 
     def test_required_date_is_strict_and_calendar_valid(self):
         for value in ["", "2026-2-03", "2026-02-30", "2026-10-08 08:30", "2026-10-08\nregistration_approved_by: outsider"]:

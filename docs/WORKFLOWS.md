@@ -374,13 +374,32 @@ public even when it is absent from the built site.
 
 ## Submission workflows
 
-New member registration uses an
-[approval-gated form](member-registration.md): `kfuku52` must comment
-`/approve-member` before a profile PR is generated. After review and merge,
-`_plugins/scheduled_profiles.rb` excludes the profile until `publish_on` at
-00:00 Japan time. The same daily Deploy run publishes due profiles; no additional
-schedule or bot push is needed. Submission issues and attachments are public
-immediately, even before the website publication date.
+[Member registration](member-registration.md) and
+[Resources requests](../CUSTOMIZE.md#github-repositories-on-resources) use
+`submission.yml`. The workflow reads open issue forms on creation, editing or
+reopening. It runs trusted default-branch scripts, validates the fields and
+updates a single bot PR per issue and form. A Resources requester must match a
+GitHub login in `_profiles/current_members/`. Only public repositories qualify
+for addition or update. Removal works even if the original repository is gone.
+
+Kenji (`kfuku52`) chooses **Review changes → Approve** on that PR.
+This satisfies the existing code owner review requirement. No issue command,
+second reviewer or manual merge is needed. The review starts the normal PR
+build, browser and Lighthouse checks in `deploy.yml`, independently of any
+initial bot PR run waiting for permission. The review run never publishes its
+artifact. A separate job uses trusted default-branch code to recheck the bot,
+source branch, file scope, open issue body, latest approval and exact PR head.
+Edits require fresh approval. Close the issue to stop automatic merging.
+
+The merge uses GitHub's protected merge API with the reviewed SHA. Conflicts,
+unresolved conversations, failed checks and stale approvals block automatic
+merging. Correct the issue and approve the updated PR or rerun a failed check
+for an unchanged, approved PR after addressing the cause. The merge job
+dispatches a fresh Deploy build on the default branch because a merge with
+`GITHUB_TOKEN` does not start a push run. If dispatch fails after merge, run
+Deploy site on `main`. Resources updates appear after a successful deployment.
+New registrations also wait for `publish_on` at 00:00 Japan time. Issues, PRs
+and attachments are public immediately.
 
 Blog/profile issue forms create or update reviewable PRs using `GITHUB_TOKEN`.
 The repository must allow Actions to create pull requests; this setting was
@@ -395,7 +414,7 @@ both credentials produces duplicate Authorization headers and HTTP 400 errors.
 Preserve this setting when updating either action, and verify PR creation after
 authentication changes. See [Checkout's credential behavior](https://github.com/actions/checkout#checkout-v6).
 
-Under GitHub's current rules, bot-created or updated PRs can have workflows
+For blog and existing profile updates, bot-created or updated PRs can have workflows
 waiting for a user with write access to select **Approve workflows to run**.
 Review the diff before approving, and confirm checks ran for the current PR
 revision before merging. A successful submission workflow only confirms PR

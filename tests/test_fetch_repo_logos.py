@@ -28,17 +28,20 @@ class RepositoryLogoTest(unittest.TestCase):
     def refresh(self):
         return logos.refresh_logo("owner/project", "docs/assets/logo-square.png", self.output)
 
-    def test_sources_cover_the_listed_lab_programs_and_have_offline_copies(self):
+    def test_every_configured_logo_is_listed_and_matches_an_offline_copy(self):
         listed = logos.parse_repositories(ROOT / "_data/repositories.yml")
         sources = logos.logo_sources()
-        self.assertEqual(set(sources), {repo for repo in listed if repo.startswith("kfuku52/")})
+        self.assertTrue(set(sources).issubset(listed))
+        copies = {path.relative_to(ROOT / logos.LOGOS).with_suffix("").as_posix() for path in (ROOT / logos.LOGOS).glob("*/*.webp")}
+        self.assertEqual(copies, set(sources))
         for repo in sources:
             with self.subTest(repo=repo), Image.open(ROOT / logos.LOGOS / f"{repo}.webp") as image:
                 self.assertEqual("WEBP", image.format)
                 self.assertEqual((168, 168), image.size)
 
     def test_source_must_be_listed_and_repository_relative(self):
-        for repo, path in [("not/listed", "icon.png"), ("kfuku52/aioi", "../icon.png"), ("kfuku52/aioi", "/icon.png")]:
+        listed = logos.parse_repositories(ROOT / "_data/repositories.yml")[0]
+        for repo, path in [("not/listed", "icon.png"), (listed, "../icon.png"), (listed, "/icon.png"), (listed, "https://example.org/icon.png")]:
             with self.subTest(repo=repo, path=path), mock.patch.object(logos.json, "loads", return_value={repo: path}):
                 with self.assertRaises(ValueError):
                     logos.logo_sources()

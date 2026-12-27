@@ -10,6 +10,8 @@ on:
     branches: [main, master]
   pull_request:
     branches: [main, master]
+  pull_request_review:
+    types: [submitted]
   workflow_dispatch:
     inputs:
       axe_path:
@@ -20,12 +22,25 @@ permissions:
   contents: read
 
 concurrency:
-  group: site-ci-${{ github.event.pull_request.number || github.ref }}
+  # A comment or unrelated review must never cancel a PR build or an approved merge.
+  group: site-ci-${{ github.event_name == 'pull_request_review' && github.run_id || github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   preflight:
     name: Changed paths
+    # Run the same PR checks on the reviewed merge ref, even when a bot-created
+    # PR's initial pull_request run is waiting for permission to start.
+    if: >-
+      github.event_name != 'pull_request_review' ||
+      (github.event.review.state == 'approved' &&
+       github.event.review.user.login == 'kfuku52' &&
+       github.event.review.commit_id == github.event.pull_request.head.sha &&
+       github.event.pull_request.user.login == 'github-actions[bot]' &&
+       github.event.pull_request.base.ref == github.event.repository.default_branch &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       (startsWith(github.event.pull_request.head.ref, 'automation/member-registration-') ||
+        startsWith(github.event.pull_request.head.ref, 'automation/resource-')))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -50,7 +65,7 @@ jobs:
       - name: Classify changed paths
         id: changes
         env:
-          EVENT_NAME: ${{ github.event_name }}
+          EVENT_NAME: ${{ github.event.pull_request && 'pull_request' || github.event_name }}
           FULL_CHECKS: ${{ github.event.schedule == '0 15 * * 0' }}
           BEFORE_SHA: ${{ github.event.before }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -184,7 +199,7 @@ jobs:
               "baseurl": ""
             }
       - name: Refresh GitHub repository statistics
-        if: needs.preflight.outputs.site_changed == 'true' && github.event_name != 'pull_request'
+        if: needs.preflight.outputs.site_changed == 'true' && !github.event.pull_request
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/fetch_repo_stats.py
@@ -192,7 +207,7 @@ jobs:
         if: needs.preflight.outputs.build_required == 'true'
         run: bash .github/scripts/prepare-jekyll-build-env.sh
       - name: Refresh GitHub repository logos
-        if: needs.preflight.outputs.site_changed == 'true' && github.event_name != 'pull_request'
+        if: needs.preflight.outputs.site_changed == 'true' && !github.event.pull_request
         run: python3 .github/scripts/fetch_repo_logos.py
       - name: Build site once
         if: needs.preflight.outputs.build_required == 'true'
@@ -309,12 +324,43 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  merge-submission:
+    name: Merge the approved submission and start a fresh main build
+    needs: [preflight, build, browser, lighthouse]
+    if: >-
+      success() && github.event_name == 'pull_request_review' &&
+      needs.preflight.outputs.site_changed == 'true' &&
+      needs.build.result == 'success' && needs.browser.result == 'success' && needs.lighthouse.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: read
+      actions: write
+    steps:
+      - name: Load trusted merge logic only
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: Recheck the live approval, issue, head and file scope
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        with:
+          script: |
+            const { mergeSubmission } = require('./.github/scripts/submission.cjs');
+            if (!await mergeSubmission({ github, context })) {
+              core.setFailed('Submission or approval is stale or outside the allowed scope. No merge performed.');
+            }
+
   deploy:
     name: Deploy
     needs: [preflight, build, browser, lighthouse]
     if: >-
       always() &&
-      github.event_name != 'pull_request' &&
+      !github.event.pull_request &&
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') &&
       needs.preflight.outputs.site_changed == 'true' &&
       needs.preflight.result == 'success' &&
       needs.build.result == 'success' &&

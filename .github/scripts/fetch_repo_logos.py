@@ -23,13 +23,22 @@ PUBLIC_SITE = "https://kenji-fukushima-lab.github.io"
 IMAGE_ERRORS = (OSError, http.client.HTTPException, ValueError, SyntaxError, Image.DecompressionBombError)
 
 
+def valid_logo_path(path: str) -> bool:
+    return (
+        path.lower().endswith(".png")
+        and path.isprintable()
+        and not any(char in path for char in "\\:?#")
+        and all(part not in ("", ".", "..") for part in path.split("/"))
+    )
+
+
 def logo_sources() -> dict[str, str]:
     listed = set(parse_repositories(Path("_data/repositories.yml")))
     sources = json.loads(Path("_data/repository_logos.json").read_text(encoding="utf-8"))
     for repo, path in sources.items():
         if repo not in listed or any(part in (".", "..") for part in repo.split("/")):
             raise ValueError(f"Invalid or unlisted repository: {repo}")
-        if not path.endswith(".png") or any(part in ("", ".", "..") for part in path.split("/")):
+        if not valid_logo_path(path):
             raise ValueError(f"Expected a repository-relative PNG path for {repo}")
     return sources
 
@@ -56,12 +65,16 @@ def render_logo(data: bytes) -> bytes:
     return output.getvalue()
 
 
-def refresh_logo(repo: str, path: str, output: Path) -> str:
-    target = output / f"{repo}.webp"
+def fetch_logo(repo: str, path: str) -> bytes:
     # HEAD follows the default branch, including repositories still using master.
     url = f"https://raw.githubusercontent.com/{repo}/HEAD/{urllib.parse.quote(path)}"
+    return render_logo(download(url))
+
+
+def refresh_logo(repo: str, path: str, output: Path) -> str:
+    target = output / f"{repo}.webp"
     try:
-        data = render_logo(download(url))
+        data = fetch_logo(repo, path)
         origin = "GitHub"
     except IMAGE_ERRORS as error:
         print(f"{repo}: {error}. Trying the published logo.", file=sys.stderr)

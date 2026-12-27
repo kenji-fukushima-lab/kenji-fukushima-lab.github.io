@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create a new member profile only after Kenji approves the submitted issue."""
+"""Prepare a new member profile for Kenji to approve on the generated PR."""
 
 from __future__ import annotations
 
@@ -20,26 +20,16 @@ import create_profile_update_from_issue as profiles
 
 PUBLICATION_DATE_TITLE = "公開希望日 / Publication Date (YYYY-MM-DD, Asia/Tokyo)"
 APPROVER = "kfuku52"
-APPROVAL_COMMAND = "/approve-member"
 
 
-def load_approved_submission() -> tuple[dict, dict]:
-    event_path = os.environ.get("GITHUB_EVENT_PATH")
-    if not event_path or os.environ.get("GITHUB_EVENT_NAME") != "issue_comment":
-        raise profiles.InputError("Member registration requires a new approval comment from @kfuku52.")
-    payload = json.loads(pathlib.Path(event_path).read_text(encoding="utf-8"))
-    comment = payload.get("comment", {})
+def load_submission() -> dict:
+    if os.environ.get("GITHUB_EVENT_NAME") != "issues":
+        raise profiles.InputError("Registration requires an issue form.")
+    payload = json.loads(pathlib.Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
     issue = payload.get("issue", {})
-    if (
-        payload.get("action") != "created"
-        or comment.get("user", {}).get("login") != APPROVER
-        or comment.get("body", "").strip() != APPROVAL_COMMAND
-        or not comment.get("id")
-        or issue.get("state") != "open"
-        or "pull_request" in issue
-    ):
-        raise profiles.InputError("Only @kfuku52 can approve an open member registration issue with /approve-member.")
-    return issue, comment
+    if payload.get("action") not in ("opened", "edited", "reopened") or issue.get("state") != "open" or "pull_request" in issue:
+        raise profiles.InputError("Registration requires an open issue.")
+    return issue
 
 
 def publication_date(sections: dict[str, str]) -> str:
@@ -54,7 +44,7 @@ def publication_date(sections: dict[str, str]) -> str:
 
 
 def main() -> int:
-    issue, comment = load_approved_submission()
+    issue = load_submission()
     sections = profiles.parse_sections(issue.get("body", ""))
     publish_on = publication_date(sections)
     author = issue["user"]["login"]
@@ -79,8 +69,8 @@ def main() -> int:
     updates.update({
         "publish_on": publish_on,
         "registration_issue": str(issue["number"]),
+        # Proposed post-merge metadata. The approval itself is the GitHub PR review.
         "registration_approved_by": APPROVER,
-        "registration_approval_comment": str(comment["id"]),
     })
 
     template = profiles.PROFILES_ROOT / "template" / "template.md"
@@ -100,30 +90,19 @@ def main() -> int:
             paths.append(asset)
         staged_profile.replace(profile_path)
 
-    name = updates["name"]
     body = (
-        f"Register **{name}** as a lab member.\n\n"
-        f"- Submission: {issue['html_url']}\n"
-        f"- Submitted by: @{author}\n"
-        f"- Approved by: @{APPROVER} ({comment['html_url']})\n"
-        f"- Website publication date: **{publish_on} (Asia/Tokyo)**\n"
+        f"Register the GitHub account `{username}` on the members page.\n\n"
+        f"- Earliest website publication: **{publish_on} (Asia/Tokyo)**\n"
         f"- Profile: `{paths[0]}`\n\n"
-        "After review and merge, the next successful build on or after the publication date will list this member. "
-        "The daily build is scheduled for 00:00 Japan time and may run later. "
-        "The issue, PR, source files, and attachments are public immediately.\n\n"
-        "This PR contains the issue content from the approval event. "
-        "Editing the issue does not update this PR; @kfuku52 must post a new /approve-member comment to approve revised content.\n\n"
-        f"Closes #{issue['number']}"
+        "The proposed approver field takes effect only after approval and merge. "
+        "The issue, PR and attachments are public immediately."
     )
     if warnings:
         body += "\n\nAttachment processing:\n" + "\n".join(f"- {warning}" for warning in warnings)
     for key, value in {
         "generated_profile": paths[0],
         "add_paths": "\n".join(paths),
-        "branch_name": f"automation/member-registration-{issue['number']}",
-        "issue_title": f"Member registration for {name}",
-        "commit_message": f"Register member {name}",
-        "pr_title": f"Register member {name} for publication on {publish_on}",
+        "pr_title": f"Register member {username} for publication on {publish_on}",
         "pr_body": body,
     }.items():
         profiles.write_output(key, value)

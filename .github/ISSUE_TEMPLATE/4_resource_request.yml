@@ -1,0 +1,55 @@
+name: "📦 Resources / リポジトリの追加・変更・削除"
+description: "ラボメンバー用の掲載申請 / Request a change to a GitHub listing on the lab website"
+title: "[Resources] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        現メンバーのプロフィールに登録した GitHub アカウントで、公開リポジトリを1件ずつ申請してください。Issue はすぐに公開されます。
+        Use the GitHub account on your current lab profile. Submit one public repository per issue. Issues are public immediately.
+
+        PR が自動作成され、福島（@kfuku52）が PR を承認すると、検査を経て日英両ページに反映されます。修正する場合はこの Issue の本文を編集してください。
+        The form creates a PR. After Kenji approves it and checks pass, both pages update automatically. Edit the issue body to revise your request.
+
+  - type: dropdown
+    id: action
+    attributes:
+      label: 掲載操作 / Resource action
+      description: 削除はウェブサイトの掲載のみが対象です。 / Removal only affects the website listing.
+      options:
+        - 追加 / Add
+        - 変更 / Update
+        - 削除 / Remove
+    validations:
+      required: true
+
+  - type: input
+    id: repository
+    attributes:
+      label: 対象リポジトリ / Repository
+      description: 変更・削除の場合は現在の掲載名を入力してください。削除の場合はここまでで送信できます。 / For updates or removals, use the currently listed name. For removal, leave all remaining fields blank.
+      placeholder: owner/repo
+    validations:
+      required: true
+
+  - type: input
+    id: replacement
+    attributes:
+      label: 移転・改名後のリポジトリ / New repository name
+      description: 所有者や名前が変わった場合のみ入力してください。 / Only for transfers or renames.
+      placeholder: new-owner/new-repo
+
+  - type: input
+    id: about
+    attributes:
+      label: 英語の説明 / English description
+      description: 両言語共通の説明文です。空欄なら追加時は GitHub の About、変更時は現状維持。CLEAR で About に戻します。 / Used on both pages. Blank uses GitHub About for additions or keeps the current text for updates. Enter CLEAR to restore About.
+
+  - type: input
+    id: logo
+    attributes:
+      label: ロゴのパス / Logo path
+      description: |
+        デフォルトブランチのルートからの相対パスを指定してください。静止画の正方形 PNG（最大 2048 × 2048 px、4 MiB）に対応し、画像の更新に自動で追従します。空欄なら追加時は標準アイコン、変更時は現状維持。CLEAR で標準アイコンに戻します。
+        Path from the repository root on its default branch. Use a static square PNG up to 2048 × 2048 px and 4 MiB. Replacing that file updates the logo automatically. Leave blank for the default icon on addition or to keep the current path on update. Enter CLEAR to reset.
+      placeholder: docs/assets/logo-square.png
