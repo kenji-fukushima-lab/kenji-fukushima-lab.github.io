@@ -188,11 +188,15 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/fetch_repo_stats.py
+      - name: Prepare production build
+        if: needs.preflight.outputs.build_required == 'true'
+        run: bash .github/scripts/prepare-jekyll-build-env.sh
+      - name: Refresh GitHub repository logos
+        if: needs.preflight.outputs.site_changed == 'true' && github.event_name != 'pull_request'
+        run: python3 .github/scripts/fetch_repo_logos.py
       - name: Build site once
         if: needs.preflight.outputs.build_required == 'true'
-        run: |
-          bash .github/scripts/prepare-jekyll-build-env.sh
-          npm run build
+        run: npm run build
       - name: Write deployment marker
         if: needs.preflight.outputs.build_required == 'true'
         run: printf '%s\n' "${GITHUB_SHA}" > _site/deployment-version.txt

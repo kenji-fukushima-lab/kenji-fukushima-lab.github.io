@@ -146,9 +146,17 @@ and supported buttons are defined in [\_layouts/bib.liquid](_layouts/bib.liquid)
 
 Repository selection is in [\_data/repositories.yml](_data/repositories.yml), with
 lab-specific descriptions in [\_data/repo_about.yml](_data/repo_about.yml).
-For a custom logo, add a 168 × 168 px WebP at `assets/repository-logos/OWNER/REPO.webp`.
-Use the exact GitHub spelling and allow for a 56 px display on both themes.
-Repositories without a logo keep the default repository icon.
+To update a program logo, replace its square PNG on the program's default
+branch. [\_data/repository_logos.json](_data/repository_logos.json) maps each
+listed repository to its PNG path. Update the mapping if the file moves.
+Use a static PNG up to 2048 × 2048 px and 4 MiB. Deploy builds resize it to
+168 × 168 px for a 56 px display on both themes.
+
+For a new logo, also check in an offline WebP at
+`assets/repository-logos/OWNER/REPO.webp`. Use the exact GitHub spelling.
+Repositories without a local logo use the default repository icon.
+See [automatic updates](docs/WORKFLOWS.md#repository-logos) for timing and fallback behavior.
+
 Trusted production builds refresh the statistics rendered by both Resources
 pages. Local builds use the checked-in snapshot. Cards display a dash when a
 statistic is missing.

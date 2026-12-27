@@ -46,6 +46,7 @@
     ".github/ci-paths.json",
     ".github/lighthouse.config.cjs",
     ".github/scripts/build_site.py",
+    ".github/scripts/fetch_repo_logos.py",
     ".github/scripts/fetch_repo_stats.py",
     ".github/scripts/prepare-image-env.sh",
     ".github/scripts/prepare-jekyll-build-env.sh",

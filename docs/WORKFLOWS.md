@@ -18,7 +18,7 @@ and the independent `Link health` workflow consume that artifact.
    local checks: documentation selects Prettier, isolated unit tests select their
    runtime, and runtime/build/unknown changes select every local check. Ruby,
    Python, and ImageMagick setup follows the selected checks and build needs.
-   Deployable runs refresh GitHub statistics. The build restores caches and uses
+   Deployable runs refresh GitHub statistics and repository logos. The build restores caches and uses
    `npm run build` to run Jekyll, optimize CSS, and validate the public file set.
    CI also validates feeds, sitemap targets, image dimensions, and local links.
 3. **UI and accessibility** tests the artifact with Playwright and axe. Every
@@ -61,6 +61,23 @@ request artifacts are never processed by the `workflow_run` job, whose token
 has only read access to contents and Actions.
 Concurrent superseded site/link runs are cancelled. Feature-branch pushes do
 not duplicate pull-request CI.
+
+### Repository logos
+
+The daily Deploy run starts at 00:00 Japan time. Deployable site pushes and
+manual Deploy runs also refresh both Resources pages. An upstream push takes
+effect on the next successful build. No program-side workflow or token is needed.
+
+Before Jekyll runs, `.github/scripts/fetch_repo_logos.py` downloads the public
+PNG files listed in [the logo mapping](../_data/repository_logos.json) from
+each repository's default branch. If a download or image check fails, it tries
+the currently published WebP, then the checked-in copy. The log reports the
+source used for each logo. A missing logo with no fallback stops the build.
+
+Only the deployment checkout is updated. Visitors load the WebP files from the
+lab site with a content hash in each URL. Local and pull-request builds use
+the committed copies. To preview a refresh without modifying them, run
+`python3 .github/scripts/fetch_repo_logos.py --output-dir tmp/preview-logos`.
 
 ### Monitoring remote CI
 

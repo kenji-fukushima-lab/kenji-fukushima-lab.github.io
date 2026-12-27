@@ -255,11 +255,12 @@ class ClassifyCiChangesTest(unittest.TestCase):
         self.assertEqual("false", result["browser_required"])
         self.assertEqual("false", result["lighthouse_required"])
 
-    def test_repo_stats_generator_change_rebuilds_the_site(self):
-        result = MODULE.classify([".github/scripts/fetch_repo_stats.py"], "pull_request")
-
-        self.assertEqual("true", result["site_changed"])
-        self.assertEqual("true", result["build_required"])
+    def test_repository_refresh_changes_rebuild_the_site(self):
+        for path in (".github/scripts/fetch_repo_stats.py", ".github/scripts/fetch_repo_logos.py", "_data/repository_logos.json"):
+            with self.subTest(path=path):
+                result = MODULE.classify([path], "pull_request")
+                self.assertEqual("true", result["site_changed"])
+                self.assertEqual("true", result["build_required"])
 
 
 if __name__ == "__main__":
